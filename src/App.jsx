@@ -39,19 +39,29 @@ export default function App() {
 
 // დღის პირველი გახსნა: შავი ეკრანი, შუაში ISync. ნელა ჩნდება და ქრება
 function Intro({ onDone }) {
-  const [phase, setPhase] = useState('in') // in -> hold -> out
+  // in: ლოგო ნელა ჩნდება -> hold -> logoOut: ლოგო იმავე ზომაზე ქრება -> reveal: შავი ფონი რბილად იხსნება
+  const [phase, setPhase] = useState('in')
+  const done = useRef(false)
+  const finish = () => { if (done.current) return; done.current = true; desktop?.setFullScreen?.(false); onDone() }
   useEffect(() => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     desktop?.setFullScreen?.(true)
-    const steps = reduce ? [[0, 'out'], [400, 'done']] : [[1600, 'hold'], [2800, 'out'], [3700, 'done']]
-    const timers = steps.map(([ms, ph]) => setTimeout(() => (ph === 'done' ? finish() : setPhase(ph)), ms))
+    const steps = reduce
+      ? [[300, 'reveal'], [900, 'done']]
+      : [[4200, 'logoOut'], [5300, 'exitFs'], [5750, 'reveal'], [7000, 'done']]
+    const timers = steps.map(([ms, ph]) => setTimeout(() => {
+      if (ph === 'done') return finish()
+      if (ph === 'exitFs') return desktop?.setFullScreen?.(false) // ეკრანი ამ დროს სრულიად შავია, ზომის ცვლილება არ ჩანს
+      setPhase(ph)
+    }, ms))
     return () => timers.forEach(clearTimeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  const finish = () => { desktop?.setFullScreen?.(false); onDone() }
   return (
-    <div onClick={finish} className={`fixed inset-0 z-[200] grid cursor-default place-items-center bg-black transition-opacity duration-[900ms] ${phase === 'out' ? 'opacity-0' : 'opacity-100'}`}>
-      <span className="font-logo select-none text-[clamp(56px,9vw,140px)] leading-none text-white" style={{ animation: 'introLogo 1.6s cubic-bezier(.2,.7,.2,1) both' }}>ISync.</span>
+    <div onClick={finish} className={`fixed inset-0 z-[200] grid cursor-default place-items-center bg-black transition-opacity duration-[1200ms] ease-out ${phase === 'reveal' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+      <span className={`transition-opacity duration-[1000ms] ease-in-out ${phase === 'in' ? 'opacity-100' : 'opacity-0'}`}>
+        <span className="font-logo block select-none text-[120px] leading-none text-white" style={{ animation: 'introLogo 2.8s cubic-bezier(.25,.1,.25,1) both' }}>ISync.</span>
+      </span>
     </div>
   )
 }
