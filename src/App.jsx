@@ -27,11 +27,14 @@ export default function App() {
     api.session().then(setMe).catch(() => setMe(null))
     return api.onAuth((e) => setMe(e))
   }, [])
-  const [intro, setIntro] = useState(() => LS.get('intro-day', '') !== todayKey())
-  if (intro) return <Intro onDone={() => { LS.set('intro-day', todayKey()); setIntro(false) }} />
-  if (me === undefined) return <Splash />
-  if (!me) return <Login onDone={setMe} />
-  return <Main meEmail={me} onSignOut={async () => { await api.signOut(); setMe(null) }} />
+  // ანიმაცია: აპის გაშვებისას და ყოველ ხელახლა გახსნაზე (ტასკბარიდან დახურვის შემდეგ)
+  const [intro, setIntro] = useState(0)
+  useEffect(() => { (desktop?.startedVisible ? desktop.startedVisible() : Promise.resolve(true)).then((v) => v && setIntro((n) => n + 1)) }, [])
+  useEffect(() => desktop?.onIntro?.(() => setIntro((n) => n + 1)), [])
+  const overlay = intro ? <Intro key={intro} onDone={() => setIntro(0)} /> : null
+  if (me === undefined) return <><Splash />{overlay}</>
+  if (!me) return <><Login onDone={setMe} />{overlay}</>
+  return <><Main meEmail={me} onSignOut={async () => { await api.signOut(); setMe(null) }} />{overlay}</>
 }
 
 // დღის პირველი გახსნა: შავი ეკრანი, შუაში ISync. ნელა ჩნდება და ქრება

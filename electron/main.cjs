@@ -20,9 +20,20 @@ if (!app.requestSingleInstanceLock()) {
 
 function showWindow() {
   if (!win) return createWindow()
+  // reopened after being closed to the tray: play the ISync. intro again
+  if (!win.isVisible()) win.webContents.send('intro:play')
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+}
+
+// The app always runs in the background: start with Windows by default (once; the user can turn it off in settings)
+function ensureAutostart() {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  const flag = path.join(app.getPath('userData'), '.autostart-default')
+  if (fs.existsSync(flag)) return
+  app.setLoginItemSettings({ openAtLogin: true, args: ['--hidden'] })
+  try { fs.writeFileSync(flag, '1') } catch {}
 }
 
 function createWindow() {
@@ -60,7 +71,7 @@ function createWindow() {
       win.hide()
       if (!global.__trayHintShown && Notification.isSupported()) {
         global.__trayHintShown = true
-        new Notification({ title: 'ISYNC Tasks მუშაობს ფონურ რეჟიმში', body: 'შეხსენებები გაგრძელდება. გასახსნელად დააჭირე ხატულას ტასკბარში.', icon: iconPath() }).show()
+        new Notification({ title: 'ISYNC Tasks მუშაობს ფონურ რეჟიმში', body: 'შეხსენებები გაგრძელდება. სრულად გასათიშად: მარჯვენა ქვედა კუთხეში ხატულა → Quit.', icon: iconPath() }).show()
       }
     }
   })
@@ -74,7 +85,7 @@ function createTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'გახსნა', click: showWindow },
     { type: 'separator' },
-    { label: 'გასვლა', click: () => { quitting = true; app.quit() } },
+    { label: 'Quit (სრულად გათიშვა)', click: () => { quitting = true; app.quit() } },
   ]))
   tray.on('click', showWindow)
 }
@@ -119,6 +130,7 @@ ipcMain.handle('file:import', async () => {
   return fs.readFileSync(filePaths[0], 'utf8')
 })
 
+ipcMain.handle('win:startedVisible', () => !process.argv.includes('--hidden'))
 ipcMain.handle('win:fullscreen', (_e, on) => { if (win && !win.isDestroyed()) win.setFullScreen(!!on) })
 
 ipcMain.handle('notify', (_e, { title, body }) => {
@@ -170,6 +182,7 @@ app.whenReady().then(() => {
   if (process.platform === 'win32') app.setAppUserModelId(APP_ID)
   createWindow()
   createTray()
+  ensureAutostart()
   setupUpdater()
   app.on('activate', showWindow)
 })

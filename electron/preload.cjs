@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld('desktop', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   setFullScreen: (on) => ipcRenderer.invoke('win:fullscreen', on),
+  startedVisible: () => ipcRenderer.invoke('win:startedVisible'),
+  onIntro: (cb) => { const h = () => cb(); ipcRenderer.on('intro:play', h); return () => ipcRenderer.removeListener('intro:play', h) },
   onUpdate: (cb) => { const h = (_e, s) => cb(s); ipcRenderer.on('update:state', h); return () => ipcRenderer.removeListener('update:state', h) },
 })
