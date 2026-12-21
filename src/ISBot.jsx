@@ -21,7 +21,8 @@ const LINES = {
   progress: ['წავედით! შენ შეძლებ.', 'მუშაობის რეჟიმი ჩართულია!'],
   received: ['ახალი დავალება მოგივიდა! აბა ვნახოთ!', 'ვაჰ, ახალი საქმე! შეხედე სიას.'],
   overdue: (n) => [`${n} ვადაგასული დავალება გელოდება! მოდი, მოვაგვაროთ.`, `ჰეი! ${n} დავალებას ვადა გაუვიდა. ჯერ ის გავაკეთოთ?`],
-  poke: ['ჰი-ჰი, მეღიტინება!', 'რა იყო? აქ ვარ!', 'ხელი მომეცი!'],
+  poke: ['ვერ დამიჭერ!', 'ჰი-ჰი, მეღიტინება!', 'ვაი, გავრბივარ!', 'აქეთ ვარ, აქეთ!'],
+  tired: ['უფ, დავიღალე... ცოტას ჩამოვჯდები.', 'ერთი წუთით ჩამოვჯდები, მერე ისევ საქმეს!', 'ფეხები მტკივა... შესვენება!'],
   annoyed: ['ნუ მიჩხვლეტ, ვმუშაობ!', 'კარგი რა! ბევრი საქმე გვაქვს.', 'ჰმმ! ჯობია დავალებას მიხედო.'],
   error: ['უი, რაღაც ვერ გამოვიდა. კიდევ ვცადოთ?', 'ეჰ... კავშირი შეწყდა თითქოს.'],
   removed: ['წაიშალა. ნახვამდის, დავალებავ!', 'ერთი ნაკლები, სუფთა სიაა!'],
@@ -73,6 +74,14 @@ function Eyes({ mood }) {
           </g>
         </g>
       )
+    case 'tired':
+      return (
+        <g>
+          <path d="M30 40 L46 40" {...s} strokeWidth="3" /><path d="M54 40 L70 40" {...s} strokeWidth="3" />
+          <rect x="32" y="41" width="12" height="6" rx="2.5" fill={GLOW} /><rect x="56" y="41" width="12" height="6" rx="2.5" fill={GLOW} />
+          <path d="M76 30 q2 4 0 6 q-2 -2 0 -6z" fill={GLOW} className="isbot-tear" />
+        </g>
+      )
     case 'angry':
       return (
         <g fill="#FFB4A8">
@@ -98,39 +107,65 @@ function Eyes({ mood }) {
   }
 }
 
-export function ISBotFigure({ mood = 'neutral', moving, size = BOT_W }) {
-  const wave = mood === 'happy' || mood === 'excited'
+let FIG_ID = 0
+// 3D იერი: რადიალური გრადიენტები (სინათლე ზემოდან-მარცხნიდან), კიდის ჩრდილები, ეკრანის ბზინვა და მსუბუქი რბილი ჩრდილი იატაკზე.
+export function ISBotFigure({ mood = 'neutral', moving, sitting, size = BOT_W }) {
+  const [u] = useState(() => 'isb' + ++FIG_ID)
+  const id = (n) => `${u}-${n}`, url = (n) => `url(#${u}-${n})`
+  const wave = !sitting && (mood === 'happy' || mood === 'excited')
+  const dy = sitting ? 9 : 0
   return (
     <svg width={size} height={size * 1.1} viewBox="0 0 100 110" aria-hidden="true" className="overflow-visible">
       <defs>
-        <linearGradient id="isb-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9A9EA2" /><stop offset="1" stopColor="#5F6367" /></linearGradient>
-        <linearGradient id="isb-screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2A2D31" /><stop offset=".55" stopColor="#0E0F11" /><stop offset="1" stopColor="#050506" /></linearGradient>
-        <filter id="isb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <radialGradient id={id('shell')} cx=".32" cy=".25" r=".9"><stop offset="0" stopColor="#B9BDC1" /><stop offset=".45" stopColor="#8A8E92" /><stop offset="1" stopColor="#4E5256" /></radialGradient>
+        <radialGradient id={id('limb')} cx=".3" cy=".3" r=".9"><stop offset="0" stopColor="#A4A8AC" /><stop offset="1" stopColor="#55595D" /></radialGradient>
+        <linearGradient id={id('ear')} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#5A5E62" /><stop offset=".45" stopColor="#9DA1A5" /><stop offset="1" stopColor="#56595D" /></linearGradient>
+        <linearGradient id={id('bezel')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4A4D51" /><stop offset="1" stopColor="#C4C8CC" /></linearGradient>
+        <radialGradient id={id('screen')} cx=".4" cy=".3" r=".85"><stop offset="0" stopColor="#2B2F34" /><stop offset=".6" stopColor="#0D0E10" /><stop offset="1" stopColor="#030304" /></radialGradient>
+        <linearGradient id={id('gloss')} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <radialGradient id={id('floor')} cx=".5" cy=".5" r=".5"><stop offset="0" stopColor="#000" stopOpacity=".22" /><stop offset="1" stopColor="#000" stopOpacity="0" /></radialGradient>
+        <filter id={id('glow')} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <filter id={id('soft')} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#000" floodOpacity=".18" /></filter>
       </defs>
-      {/* ჩრდილი */}
-      <ellipse cx="50" cy="106" rx="22" ry="3.2" fill="#000" opacity=".12" className="isbot-shadow" />
-      {/* ფეხები */}
-      <g fill="url(#isb-shell)">
-        <rect x="38" y="92" width="10" height="13" rx="5" className={moving ? 'isbot-legL' : ''} style={{ transformOrigin: '43px 92px' }} />
-        <rect x="52" y="92" width="10" height="13" rx="5" className={moving ? 'isbot-legR' : ''} style={{ transformOrigin: '57px 92px' }} />
+      {/* მსუბუქი ჩრდილი იატაკზე */}
+      <ellipse cx="50" cy="105" rx={sitting ? 30 : 26} ry="5" fill={url('floor')} className="isbot-shadow" />
+      <g filter={url('soft')}>
+        {/* ფეხები */}
+        {sitting ? null : (
+          <g fill={url('limb')}>
+            <rect x="38" y="91" width="10" height="14" rx="5" className={moving ? 'isbot-legL' : ''} style={{ transformOrigin: '43px 92px' }} />
+            <rect x="52" y="91" width="10" height="14" rx="5" className={moving ? 'isbot-legR' : ''} style={{ transformOrigin: '57px 92px' }} />
+          </g>
+        )}
+        <g transform={`translate(0 ${dy})`}>
+          {/* მკლავები */}
+          <rect x="24" y="75" width="9" height="17" rx="4.5" fill={url('limb')} transform={`rotate(${sitting ? 34 : 18} 28 78)`} />
+          <g className={wave ? 'isbot-wave' : ''} style={{ transformOrigin: '70px 78px' }}>
+            <rect x="67" y="75" width="9" height="17" rx="4.5" fill={url('limb')} transform={`rotate(${sitting ? -34 : -18} 72 78)`} />
+          </g>
+          {/* ტანი */}
+          <rect x="31" y="69" width="38" height="29" rx="14.5" fill={url('shell')} />
+          <ellipse cx="44" cy="76" rx="8" ry="3.5" fill="#fff" opacity=".18" />
+          {/* ყურები */}
+          <rect x="2" y="25" width="12" height="26" rx="5.5" fill={url('ear')} />
+          <rect x="86" y="25" width="12" height="26" rx="5.5" fill={url('ear')} />
+          {/* თავი */}
+          <rect x="9" y="5" width="82" height="69" rx="27" fill={url('shell')} />
+          <rect x="9" y="5" width="82" height="69" rx="27" fill="none" stroke="#000" strokeOpacity=".12" strokeWidth="1" />
+          <path d="M22 9 Q50 3 78 9" stroke="#fff" strokeOpacity=".45" strokeWidth="2.2" strokeLinecap="round" fill="none" />
+          {/* ეკრანის ჩარჩო (ჩაღრმავება) და ეკრანი */}
+          <rect x="15.5" y="13.5" width="69" height="55" rx="19.5" fill={url('bezel')} />
+          <rect x="17" y="15" width="66" height="52" rx="18" fill={url('screen')} />
+          <path d="M22 26 Q24 18 36 17 L58 17 Q46 19 30 34 Q24 40 22 26 Z" fill={url('gloss')} />
+          <g filter={url('glow')}><Eyes mood={mood} /></g>
+        </g>
+        {sitting && (
+          <g fill={url('limb')}>
+            <ellipse cx="38" cy="102" rx="9.5" ry="5.5" /><ellipse cx="62" cy="102" rx="9.5" ry="5.5" />
+            <ellipse cx="35" cy="100" rx="4" ry="1.6" fill="#fff" opacity=".25" /><ellipse cx="59" cy="100" rx="4" ry="1.6" fill="#fff" opacity=".25" />
+          </g>
+        )}
       </g>
-      {/* მკლავები */}
-      <rect x="24" y="76" width="9" height="16" rx="4.5" fill="#6E7276" transform="rotate(18 28 78)" />
-      <g className={wave ? 'isbot-wave' : ''} style={{ transformOrigin: '70px 78px' }}>
-        <rect x="67" y="76" width="9" height="16" rx="4.5" fill="#6E7276" transform="rotate(-18 72 78)" />
-      </g>
-      {/* ტანი */}
-      <rect x="31" y="70" width="38" height="28" rx="14" fill="url(#isb-shell)" />
-      {/* ყურები */}
-      <rect x="3" y="26" width="11" height="24" rx="5" fill="#73777B" />
-      <rect x="86" y="26" width="11" height="24" rx="5" fill="#73777B" />
-      {/* თავი */}
-      <rect x="9" y="6" width="82" height="68" rx="26" fill="url(#isb-shell)" />
-      <rect x="12" y="8" width="76" height="20" rx="14" fill="#fff" opacity=".12" />
-      {/* ეკრანი */}
-      <rect x="17" y="15" width="66" height="52" rx="18" fill="url(#isb-screen)" />
-      <path d="M24 22 Q34 17 48 18" stroke="#fff" strokeOpacity=".16" strokeWidth="3" strokeLinecap="round" fill="none" />
-      <g filter="url(#isb-glow)"><Eyes mood={mood} /></g>
     </svg>
   )
 }
@@ -143,9 +178,10 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const [x, setX] = useState(() => (demo?.x ?? Math.max(SIDEBAR + 24, window.innerWidth - BOT_W - 28)))
   const [face, setFace] = useState(-1) // -1 მარცხნივ, 1 მარჯვნივ
   const [act, setAct] = useState(demo?.act || '') // walk | run | jump | shake
+  const [sit, setSit] = useState(!!demo?.sit)
   const [speed, setSpeed] = useState(0)
   const busy = useRef(false), timers = useRef([]), pokes = useRef(0), lastActive = useRef(Date.now())
-  const st = useRef({ x, mood }); st.current = { x, mood }
+  const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
 
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t }
   const clearAll = () => { timers.current.forEach(clearTimeout); timers.current = [] }
@@ -156,6 +192,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const walkTo = useCallback((nx, pxPerSec = 70) => {
     const [a, b] = bounds(); nx = Math.min(b, Math.max(a, nx))
     const d = Math.abs(nx - st.current.x); if (d < 4) return 0
+    setSit(false)
     const ms = reduceMotion() ? 0 : Math.round((d / pxPerSec) * 1000)
     setFace(nx > st.current.x ? 1 : -1); setSpeed(ms); setAct(pxPerSec > 150 ? 'run' : 'walk'); setX(nx)
     later(() => setAct((v) => (v === 'walk' || v === 'run' ? '' : v)), ms)
@@ -168,7 +205,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   }, [])
 
   const celebrate = useCallback((text) => {
-    clearAll(); busy.current = true; say('happy', text, { hold: 7000 })
+    clearAll(); setSit(false); busy.current = true; say('happy', text, { hold: 7000 })
     if (reduceMotion()) { busy.current = false; return }
     const [a, b] = bounds(), cx = st.current.x
     const far = cx - a > b - cx ? Math.max(a, cx - 260) : Math.min(b, cx + 260)
@@ -177,7 +214,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   }, [say, walkTo])
 
   const angry = useCallback((text) => {
-    clearAll(); setAct('shake'); say('angry', text, { hold: 9000 }); later(() => setAct(''), 900)
+    clearAll(); setSit(false); setAct('shake'); say('angry', text, { hold: 9000 }); later(() => setAct(''), 900)
   }, [say])
 
   // მოვლენები აპიდან
@@ -218,9 +255,10 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
       if (busy.current || document.visibilityState !== 'visible') return
       const idle = Date.now() - lastActive.current
       if (idle > 4 * 60000) { if (st.current.mood !== 'sleep') { walkTo(home(), 60); say('sleep', 'ხრრ... ცოტას წავუძინებ.', { hold: 6000 }); setMood('sleep') } return }
-      if (st.current.mood === 'sleep') return
+      if (st.current.mood === 'sleep' || st.current.sit) return
       const r = Math.random()
-      if (r < 0.25) { const [a, b] = bounds(); walkTo(a + Math.random() * (b - a), 70) }
+      if (r < 0.12) { setSit(true); say('tired', pick(LINES.tired), { hold: 6000 }); later(() => setMood((v) => (v === 'tired' ? 'neutral' : v)), 6000); later(() => { setSit(false); setAct('jump'); later(() => setAct(''), 900) }, 25000 + Math.random() * 20000) }
+      else if (r < 0.32) { const [a, b] = bounds(); walkTo(a + Math.random() * (b - a), 70) }
       else if (r < 0.4) walkTo(home(), 70)
     }, 15000)
     let qt
@@ -243,8 +281,12 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
     if (demo) return
     pokes.current += 1; later(() => { pokes.current = Math.max(0, pokes.current - 1) }, 4000)
     if (pokes.current >= 4) { pokes.current = 0; angry(pick(LINES.annoyed)); return }
-    setAct('jump'); later(() => setAct(''), 900)
-    say(pick(['happy', 'excited']), pick(LINES.poke), { hold: 4000 })
+    // გარბის მეორე მხარეს
+    clearAll(); busy.current = true
+    const [a, b] = bounds(), cx = st.current.x
+    const target = cx - a > b - cx ? a + Math.random() * Math.min(160, (b - a) / 3) : b - Math.random() * Math.min(160, (b - a) / 3)
+    setSit(false); setAct('jump'); say(pick(['excited', 'happy']), pick(LINES.poke), { hold: 4000 })
+    later(() => { const t = walkTo(target, 420); later(() => { busy.current = false }, t + 100) }, 350)
   }
   const answer = (k) => { setAsk(false); say('happy', pick(REPLIES[k]), { hold: 7000 }) }
 
@@ -267,8 +309,8 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
       )}
       <button onClick={onPoke} aria-label="ISBot" title="ISBot" className="pointer-events-auto block cursor-pointer focus:outline-none">
         <div style={{ transform: `rotate(${act === 'walk' || act === 'run' ? face * (act === 'run' ? 8 : 4) : 0}deg)`, transition: 'transform .2s' }}>
-          <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : act === 'run' ? 'isbot-run' : act === 'walk' ? 'isbot-walk' : mood === 'sleep' ? 'isbot-breathe' : 'isbot-idle'}>
-            <ISBotFigure mood={mood} moving={act === 'walk' || act === 'run'} />
+          <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : act === 'run' ? 'isbot-run' : act === 'walk' ? 'isbot-walk' : mood === 'sleep' || sit ? 'isbot-breathe' : 'isbot-idle'}>
+            <ISBotFigure mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} />
           </div>
         </div>
       </button>
@@ -280,13 +322,14 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
 const GALLERY = [
   ['neutral', 'ჩვეულებრივი'], ['happy', 'გახარებული'], ['thinking', 'ფიქრობს'], ['excited', 'აღფრთოვანებული'],
   ['working', 'მუშაობს'], ['sleep', 'სძინავს'], ['angry', 'გაბრაზებული'], ['sad', 'დაღონებული'],
+  ['tired', 'დაიღალა და ჩამოჯდა', true], ['excited', 'გარბის', false, true],
 ]
 export function ISBotGallery() {
   return (
-    <div className="grid grid-cols-4 items-start gap-6 bg-[#F4F4F4] p-10">
-      {GALLERY.map(([m, l]) => (
-        <div key={m} className="flex flex-col items-center gap-3 rounded-3xl bg-white p-6">
-          <ISBotFigure mood={m} size={130} />
+    <div className="grid grid-cols-5 items-start gap-6 bg-[#F4F4F4] p-10">
+      {GALLERY.map(([m, l, sitting, moving]) => (
+        <div key={l} className="flex flex-col items-center gap-3 rounded-3xl bg-white p-6">
+          <ISBotFigure mood={m} size={130} sitting={sitting} moving={moving} />
           <div className="text-[14px] text-sub">{l}</div>
         </div>
       ))}
