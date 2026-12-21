@@ -43,7 +43,37 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="date"]::-webk
 
 @keyframes introLogo { 0% { opacity: 0; filter: blur(8px); } 100% { opacity: 1; filter: blur(0); } }
 
-@keyframes buddyBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-.buddy-blink { animation: buddyBlink 4.5s infinite; }
-@keyframes buddyHop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-14px); } 55% { transform: translateY(0); } 75% { transform: translateY(-5px); } }
-.buddy-hop { animation: buddyHop .7s ease-out; }
+
+
+
+
+
+/* ---------- ISBot ---------- */
+@keyframes isbotBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.isbot-blink { animation: isbotBlink 4.5s infinite; transform-box: view-box; }
+@keyframes isbotIdle { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+.isbot-idle { animation: isbotIdle 3s ease-in-out infinite; }
+@keyframes isbotBreathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(1px) scale(.985); } }
+.isbot-breathe { animation: isbotBreathe 3.5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes isbotJump { 0% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.08, .9); } 45% { transform: translateY(-38px) scale(.95, 1.06); } 70% { transform: translateY(0) scale(1.08, .92); } 85% { transform: translateY(-8px) scale(1); } 100% { transform: translateY(0); } }
+.isbot-jump { animation: isbotJump .9s cubic-bezier(.3, .7, .4, 1); transform-origin: 50% 100%; }
+@keyframes isbotShake { 0%, 100% { transform: translateX(0) rotate(0); } 15%, 55% { transform: translateX(-5px) rotate(-4deg); } 35%, 75% { transform: translateX(5px) rotate(4deg); } }
+.isbot-shake { animation: isbotShake .45s ease-in-out 2; }
+@keyframes isbotStep { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.isbot-walk { animation: isbotStep .4s ease-in-out infinite; }
+.isbot-run { animation: isbotStep .22s ease-in-out infinite; }
+@keyframes isbotLeg { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-18deg); } }
+.isbot-legL { animation: isbotLeg .4s ease-in-out infinite; transform-box: view-box; }
+.isbot-legR { animation: isbotLeg .4s ease-in-out infinite reverse; transform-box: view-box; }
+@keyframes isbotWave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-40deg); } 75% { transform: rotate(-15deg); } }
+.isbot-wave { animation: isbotWave .8s ease-in-out infinite; transform-box: view-box; }
+@keyframes isbotZz { 0% { opacity: 0; transform: translate(0, 3px); } 40% { opacity: 1; } 100% { opacity: 0; transform: translate(4px, -5px); } }
+.isbot-zz { animation: isbotZz 2.4s ease-in-out infinite; }
+@keyframes isbotFade { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.isbot-dots, .isbot-spark { animation: isbotFade 1.4s ease-in-out infinite; }
+@keyframes isbotScan { 0%, 100% { transform: translateX(-1.5px); } 50% { transform: translateX(1.5px); } }
+.isbot-scan { animation: isbotScan .9s ease-in-out infinite; }
+@keyframes isbotLook { 0%, 60%, 100% { transform: translate(0, 0); } 70%, 90% { transform: translate(2px, -2px); } }
+.isbot-look { animation: isbotLook 3s ease-in-out infinite; }
+@keyframes isbotTear { 0% { opacity: 0; transform: translateY(-2px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(6px); } }
+.isbot-tear { animation: isbotTear 1.8s ease-in infinite; }

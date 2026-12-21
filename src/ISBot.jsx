@@ -1,0 +1,295 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
+
+// ======================================================================
+// ISBot: ISync-ის პატარა რობოტი. ეკრანზე თვალებით გამოხატავს ემოციებს,
+// ქვედა ზოლზე დადის და დარბის, სიხარულისას ხტუნავს და მოვლენებზე რეაგირებს.
+//
+// აპის ნებისმიერი ადგილიდან: botSay('done') / botSay('error') და ა.შ.
+export const botSay = (kind, data) => window.dispatchEvent(new CustomEvent('isbot', { detail: { kind, data } }))
+
+const pick = (a) => a[Math.floor(Math.random() * a.length)]
+const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const BOT_W = 76
+const SIDEBAR = 232
+
+const LINES = {
+  done: ['ყოჩაღ! კიდევ ერთი გავაკეთეთ!', 'ეეე! ასე გააგრძელე!', 'სუპერ! ერთით ნაკლები!', 'ვაშა! შესრულებულია!', 'აი, ეს მომწონს!'],
+  allDone: ['ყველაფერი გაკეთებულია! ყავის დროა.', 'ცარიელი სია! დღეს ჩემპიონი ხარ.'],
+  sent: ['გავგზავნე! ახლა მისი ჯერია.', 'დავალება გზაშია!'],
+  created: ['ჩავინიშნე! არ დაგავიწყდება.', 'დაემატა. აბა, დავიწყოთ?'],
+  progress: ['წავედით! შენ შეძლებ.', 'მუშაობის რეჟიმი ჩართულია!'],
+  received: ['ახალი დავალება მოგივიდა! აბა ვნახოთ!', 'ვაჰ, ახალი საქმე! შეხედე სიას.'],
+  overdue: (n) => [`${n} ვადაგასული დავალება გელოდება! მოდი, მოვაგვაროთ.`, `ჰეი! ${n} დავალებას ვადა გაუვიდა. ჯერ ის გავაკეთოთ?`],
+  poke: ['ჰი-ჰი, მეღიტინება!', 'რა იყო? აქ ვარ!', 'ხელი მომეცი!'],
+  annoyed: ['ნუ მიჩხვლეტ, ვმუშაობ!', 'კარგი რა! ბევრი საქმე გვაქვს.', 'ჰმმ! ჯობია დავალებას მიხედო.'],
+  error: ['უი, რაღაც ვერ გამოვიდა. კიდევ ვცადოთ?', 'ეჰ... კავშირი შეწყდა თითქოს.'],
+  removed: ['წაიშალა. ნახვამდის, დავალებავ!', 'ერთი ნაკლები, სუფთა სიაა!'],
+  wake: ['ოჰ! დაბრუნდი? მოდი, გავაგრძელოთ.', 'ჰა? არ მეძინა, უბრალოდ ვფიქრობდი!'],
+  ask: ['როგორ მიდის, აბა, საქმე?', 'რას შვრები? რამე საინტერესო?', 'დახმარება ხომ არ გჭირდება?', 'თუ რამე გაგიჭირდა, ჰკითხე შენს მეგობრებს. გუნდი გვერდითაა.', 'პატარა შესვენება, წყალი და ისევ საქმეს!', 'დღეს რა არის მთავარი? ჯერ ის გააკეთე.'],
+}
+const REPLIES = { good: ['ყოჩაღ! ასე გააგრძელე.', 'სუპერ! მე აქ ვარ, თუ დაგჭირდი.'], help: ['დაწერე კომენტარი დავალებაში, ან ჰკითხე კოლეგას. ერთად უფრო მარტივია!', 'გახსენი დავალება და დაწერე კომენტარი: დამვალებელი მაშინვე ნახავს.'] }
+
+// ---------- სახე: თვალები ეკრანზე ----------
+const GLOW = '#EAFBFF'
+function Eyes({ mood }) {
+  const s = { fill: 'none', stroke: GLOW, strokeWidth: 4, strokeLinecap: 'round', strokeLinejoin: 'round' }
+  switch (mood) {
+    case 'happy':
+      return <g><path d="M30 45 Q38 34 46 45" {...s} /><path d="M54 45 Q62 34 70 45" {...s} /></g>
+    case 'thinking':
+      return (
+        <g>
+          <rect x="31" y="36" width="12" height="12" rx="2.5" fill={GLOW} />
+          <rect x="56" y="40" width="13" height="8" rx="2.5" fill={GLOW} className="isbot-look" />
+          <path d="M55 35 L70 33" {...s} strokeWidth="3" />
+          <g className="isbot-dots" fill={GLOW}><circle cx="70" cy="24" r="1.8" /><circle cx="75" cy="20" r="2.4" /></g>
+        </g>
+      )
+    case 'excited':
+      return (
+        <g>
+          <circle cx="38" cy="41" r="9" {...s} strokeWidth="3.5" /><circle cx="39" cy="41" r="4" fill={GLOW} />
+          <circle cx="62" cy="41" r="9" {...s} strokeWidth="3.5" /><circle cx="63" cy="41" r="4" fill={GLOW} />
+          <g className="isbot-spark" fill={GLOW}>
+            <path d="M75 25 l1.6 3.4 3.4 1.6 -3.4 1.6 -1.6 3.4 -1.6 -3.4 -3.4 -1.6 3.4 -1.6z" />
+            <path d="M25 52 l1 2 2 1 -2 1 -1 2 -1 -2 -2 -1 2 -1z" />
+          </g>
+        </g>
+      )
+    case 'working':
+      return (
+        <g {...s} strokeWidth="3">
+          <path d="M32 34 h-3.5 v15 h3.5 M42 34 h3.5 v15 h-3.5" /><path d="M58 34 h-3.5 v15 h3.5 M68 34 h3.5 v15 h-3.5" />
+          <g className="isbot-scan" stroke="none" fill={GLOW}><circle cx="37" cy="41.5" r="3.2" /><circle cx="63" cy="41.5" r="3.2" /></g>
+        </g>
+      )
+    case 'sleep':
+      return (
+        <g>
+          <path d="M30 41 Q38 48 46 41" {...s} /><path d="M54 41 Q62 48 70 41" {...s} />
+          <g className="isbot-zz" fill={GLOW} fontFamily="'Hanken Grotesk', sans-serif" fontWeight="700">
+            <text x="66" y="29" fontSize="8">z</text><text x="72" y="23" fontSize="10">z</text>
+          </g>
+        </g>
+      )
+    case 'angry':
+      return (
+        <g fill="#FFB4A8">
+          <path d="M29 34 L47 39 L47 48 Q47 50 45 50 L31 50 Q29 50 29 48 Z" />
+          <path d="M71 34 L53 39 L53 48 Q53 50 55 50 L69 50 Q71 50 71 48 Z" />
+        </g>
+      )
+    case 'sad':
+      return (
+        <g>
+          <path d="M30 37 L46 34" {...s} strokeWidth="3" /><path d="M54 34 L70 37" {...s} strokeWidth="3" />
+          <path d="M31 47 Q38 41 45 47" {...s} /><path d="M55 47 Q62 41 69 47" {...s} />
+          <path d="M44 51 q2 4 0 6 q-2 -2 0 -6z" fill={GLOW} className="isbot-tear" />
+        </g>
+      )
+    default: // neutral
+      return (
+        <g className="isbot-blink" style={{ transformOrigin: '50px 42px' }}>
+          <rect x="31" y="35" width="13" height="13" rx="3" fill={GLOW} />
+          <rect x="56" y="35" width="13" height="13" rx="3" fill={GLOW} />
+        </g>
+      )
+  }
+}
+
+export function ISBotFigure({ mood = 'neutral', moving, size = BOT_W }) {
+  const wave = mood === 'happy' || mood === 'excited'
+  return (
+    <svg width={size} height={size * 1.1} viewBox="0 0 100 110" aria-hidden="true" className="overflow-visible">
+      <defs>
+        <linearGradient id="isb-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#9A9EA2" /><stop offset="1" stopColor="#5F6367" /></linearGradient>
+        <linearGradient id="isb-screen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2A2D31" /><stop offset=".55" stopColor="#0E0F11" /><stop offset="1" stopColor="#050506" /></linearGradient>
+        <filter id="isb-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+      </defs>
+      {/* ჩრდილი */}
+      <ellipse cx="50" cy="106" rx="22" ry="3.2" fill="#000" opacity=".12" className="isbot-shadow" />
+      {/* ფეხები */}
+      <g fill="url(#isb-shell)">
+        <rect x="38" y="92" width="10" height="13" rx="5" className={moving ? 'isbot-legL' : ''} style={{ transformOrigin: '43px 92px' }} />
+        <rect x="52" y="92" width="10" height="13" rx="5" className={moving ? 'isbot-legR' : ''} style={{ transformOrigin: '57px 92px' }} />
+      </g>
+      {/* მკლავები */}
+      <rect x="24" y="76" width="9" height="16" rx="4.5" fill="#6E7276" transform="rotate(18 28 78)" />
+      <g className={wave ? 'isbot-wave' : ''} style={{ transformOrigin: '70px 78px' }}>
+        <rect x="67" y="76" width="9" height="16" rx="4.5" fill="#6E7276" transform="rotate(-18 72 78)" />
+      </g>
+      {/* ტანი */}
+      <rect x="31" y="70" width="38" height="28" rx="14" fill="url(#isb-shell)" />
+      {/* ყურები */}
+      <rect x="3" y="26" width="11" height="24" rx="5" fill="#73777B" />
+      <rect x="86" y="26" width="11" height="24" rx="5" fill="#73777B" />
+      {/* თავი */}
+      <rect x="9" y="6" width="82" height="68" rx="26" fill="url(#isb-shell)" />
+      <rect x="12" y="8" width="76" height="20" rx="14" fill="#fff" opacity=".12" />
+      {/* ეკრანი */}
+      <rect x="17" y="15" width="66" height="52" rx="18" fill="url(#isb-screen)" />
+      <path d="M24 22 Q34 17 48 18" stroke="#fff" strokeOpacity=".16" strokeWidth="3" strokeLinecap="round" fill="none" />
+      <g filter="url(#isb-glow)"><Eyes mood={mood} /></g>
+    </svg>
+  )
+}
+
+// ---------- ქცევა ----------
+export default function ISBot({ name, overdue, openCount, enabled = true, demo }) {
+  const [mood, setMood] = useState(demo?.mood || 'neutral')
+  const [msg, setMsg] = useState(demo?.msg ?? null)
+  const [ask, setAsk] = useState(!!demo?.ask)
+  const [x, setX] = useState(() => (demo?.x ?? Math.max(SIDEBAR + 24, window.innerWidth - BOT_W - 28)))
+  const [face, setFace] = useState(-1) // -1 მარცხნივ, 1 მარჯვნივ
+  const [act, setAct] = useState(demo?.act || '') // walk | run | jump | shake
+  const [speed, setSpeed] = useState(0)
+  const busy = useRef(false), timers = useRef([]), pokes = useRef(0), lastActive = useRef(Date.now())
+  const st = useRef({ x, mood }); st.current = { x, mood }
+
+  const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t }
+  const clearAll = () => { timers.current.forEach(clearTimeout); timers.current = [] }
+  useEffect(() => clearAll, [])
+
+  const bounds = () => [SIDEBAR + 24, Math.max(SIDEBAR + 24, window.innerWidth - BOT_W - 28)]
+  const home = () => bounds()[1]
+  const walkTo = useCallback((nx, pxPerSec = 70) => {
+    const [a, b] = bounds(); nx = Math.min(b, Math.max(a, nx))
+    const d = Math.abs(nx - st.current.x); if (d < 4) return 0
+    const ms = reduceMotion() ? 0 : Math.round((d / pxPerSec) * 1000)
+    setFace(nx > st.current.x ? 1 : -1); setSpeed(ms); setAct(pxPerSec > 150 ? 'run' : 'walk'); setX(nx)
+    later(() => setAct((v) => (v === 'walk' || v === 'run' ? '' : v)), ms)
+    return ms
+  }, [])
+
+  const say = useCallback((m, text, { hold = 9000, asking = false } = {}) => {
+    setMood(m); setMsg(text); setAsk(asking)
+    later(() => { setMsg((v) => (v === text ? null : v)); setMood((v) => (v === m && m !== 'sleep' ? 'neutral' : v)) }, hold)
+  }, [])
+
+  const celebrate = useCallback((text) => {
+    clearAll(); busy.current = true; say('happy', text, { hold: 7000 })
+    if (reduceMotion()) { busy.current = false; return }
+    const [a, b] = bounds(), cx = st.current.x
+    const far = cx - a > b - cx ? Math.max(a, cx - 260) : Math.min(b, cx + 260)
+    setAct('jump')
+    later(() => { const t1 = walkTo(far, 320); later(() => { setAct('jump'); later(() => { const t2 = walkTo(home(), 320); later(() => { setAct('jump'); later(() => { setAct(''); busy.current = false }, 900) }, t2) }, 900) }, t1) }, 900)
+  }, [say, walkTo])
+
+  const angry = useCallback((text) => {
+    clearAll(); setAct('shake'); say('angry', text, { hold: 9000 }); later(() => setAct(''), 900)
+  }, [say])
+
+  // მოვლენები აპიდან
+  useEffect(() => {
+    if (!enabled || demo) return
+    const on = (e) => {
+      const { kind, data } = e.detail || {}
+      lastActive.current = Date.now()
+      if (kind === 'done') celebrate(data?.allDone ? pick(LINES.allDone) : pick(LINES.done))
+      else if (kind === 'received') { setAct('jump'); say('excited', pick(LINES.received)); later(() => setAct(''), 900) }
+      else if (kind === 'saving') { setMood('working'); later(() => setMood((v) => (v === 'working' ? 'neutral' : v)), 2500) }
+      else if (kind === 'sent') say('happy', pick(LINES.sent), { hold: 5000 })
+      else if (kind === 'created') say('happy', pick(LINES.created), { hold: 4500 })
+      else if (kind === 'progress') say('working', pick(LINES.progress), { hold: 4500 })
+      else if (kind === 'removed') say('thinking', pick(LINES.removed), { hold: 4500 })
+      else if (kind === 'error') { setAct('shake'); say('sad', pick(LINES.error)); later(() => setAct(''), 900) }
+    }
+    window.addEventListener('isbot', on); return () => window.removeEventListener('isbot', on)
+  }, [enabled, demo, celebrate, say])
+
+  // ვადაგასული: ბრაზდება (გამოჩენისას და როცა რიცხვი იზრდება)
+  const prevOver = useRef(null)
+  useEffect(() => {
+    if (!enabled || demo) return
+    const p = prevOver.current; prevOver.current = overdue
+    if (overdue > 0 && (p === null || overdue > p)) { const t = setTimeout(() => angry(pick(LINES.overdue(overdue))), p === null ? 8000 : 500); return () => clearTimeout(t) }
+  }, [overdue, enabled, demo, angry])
+
+  // სეირნობა, ძილი, დროდადრო კითხვა
+  useEffect(() => {
+    if (!enabled || demo) return
+    const markActive = () => {
+      const was = Date.now() - lastActive.current; lastActive.current = Date.now()
+      if (st.current.mood === 'sleep' && was > 1000) { setAct('jump'); say('excited', pick(LINES.wake), { hold: 5000 }); later(() => setAct(''), 900) }
+    }
+    window.addEventListener('mousemove', markActive); window.addEventListener('keydown', markActive)
+    const iv = setInterval(() => {
+      if (busy.current || document.visibilityState !== 'visible') return
+      const idle = Date.now() - lastActive.current
+      if (idle > 4 * 60000) { if (st.current.mood !== 'sleep') { walkTo(home(), 60); say('sleep', 'ხრრ... ცოტას წავუძინებ.', { hold: 6000 }); setMood('sleep') } return }
+      if (st.current.mood === 'sleep') return
+      const r = Math.random()
+      if (r < 0.25) { const [a, b] = bounds(); walkTo(a + Math.random() * (b - a), 70) }
+      else if (r < 0.4) walkTo(home(), 70)
+    }, 15000)
+    let qt
+    const nextQ = () => { qt = setTimeout(() => { if (!busy.current && document.visibilityState === 'visible' && st.current.mood !== 'sleep') say('thinking', pick(LINES.ask), { hold: 25000, asking: true }); nextQ() }, (20 + Math.random() * 25) * 60000) }
+    const first = setTimeout(() => {
+      const h = new Date().getHours()
+      const opts = [...LINES.ask]
+      if (h < 11) opts.push(`დილა მშვიდობის, ${name}! დღეს რას დავამარცხებთ?`)
+      if (h >= 18) opts.push('დღეს კარგად იმუშავე. ხვალისთვის რამე დარჩა?')
+      if (!openCount) opts.push(pick(LINES.allDone))
+      if (!busy.current) say('thinking', pick(opts), { hold: 25000, asking: true })
+    }, 90000)
+    nextQ()
+    const onResize = () => setX((v) => { const [a, b] = bounds(); return Math.min(b, Math.max(a, v)) })
+    window.addEventListener('resize', onResize)
+    return () => { clearInterval(iv); clearTimeout(qt); clearTimeout(first); window.removeEventListener('mousemove', markActive); window.removeEventListener('keydown', markActive); window.removeEventListener('resize', onResize) }
+  }, [enabled, demo, name, openCount, say, walkTo])
+
+  const onPoke = () => {
+    if (demo) return
+    pokes.current += 1; later(() => { pokes.current = Math.max(0, pokes.current - 1) }, 4000)
+    if (pokes.current >= 4) { pokes.current = 0; angry(pick(LINES.annoyed)); return }
+    setAct('jump'); later(() => setAct(''), 900)
+    say(pick(['happy', 'excited']), pick(LINES.poke), { hold: 4000 })
+  }
+  const answer = (k) => { setAsk(false); say('happy', pick(REPLIES[k]), { hold: 7000 }) }
+
+  if (!enabled) return null
+  const onRight = x > window.innerWidth / 2
+  return (
+    <div className="pointer-events-none fixed bottom-3 z-[80]" style={{ left: x, width: BOT_W, transition: `left ${speed}ms linear` }}>
+      {msg && (
+        <div className={`pointer-events-auto absolute bottom-full mb-2 w-[270px] animate-fadeUp rounded-2xl border border-line bg-white px-4 py-3 shadow-pop ${onRight ? 'right-0 rounded-br-md' : 'left-0 rounded-bl-md'}`} role="status">
+          <button onClick={() => { setMsg(null); setAsk(false) }} aria-label="დახურვა" className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={14} /></button>
+          <div className="font-logo text-[13px] text-ink">ISBot</div>
+          <p className="mt-1 pr-4 text-[14px] leading-snug text-ink">{msg}</p>
+          {ask && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              <button onClick={() => answer('good')} className="btn h-8 px-3 text-[12px]">კარგად!</button>
+              <button onClick={() => answer('help')} className="btn h-8 px-3 text-[12px]">დახმარება მინდა</button>
+            </div>
+          )}
+        </div>
+      )}
+      <button onClick={onPoke} aria-label="ISBot" title="ISBot" className="pointer-events-auto block cursor-pointer focus:outline-none">
+        <div style={{ transform: `rotate(${act === 'walk' || act === 'run' ? face * (act === 'run' ? 8 : 4) : 0}deg)`, transition: 'transform .2s' }}>
+          <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : act === 'run' ? 'isbot-run' : act === 'walk' ? 'isbot-walk' : mood === 'sleep' ? 'isbot-breathe' : 'isbot-idle'}>
+            <ISBotFigure mood={mood} moving={act === 'walk' || act === 'run'} />
+          </div>
+        </div>
+      </button>
+    </div>
+  )
+}
+
+// მხოლოდ დემო რეჟიმში (?demo&botgallery): ყველა ემოცია ერთად, სქრინშოტებისთვის
+const GALLERY = [
+  ['neutral', 'ჩვეულებრივი'], ['happy', 'გახარებული'], ['thinking', 'ფიქრობს'], ['excited', 'აღფრთოვანებული'],
+  ['working', 'მუშაობს'], ['sleep', 'სძინავს'], ['angry', 'გაბრაზებული'], ['sad', 'დაღონებული'],
+]
+export function ISBotGallery() {
+  return (
+    <div className="grid grid-cols-4 items-start gap-6 bg-[#F4F4F4] p-10">
+      {GALLERY.map(([m, l]) => (
+        <div key={m} className="flex flex-col items-center gap-3 rounded-3xl bg-white p-6">
+          <ISBotFigure mood={m} size={130} />
+          <div className="text-[14px] text-sub">{l}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
