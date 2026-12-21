@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import {
@@ -456,7 +456,8 @@ function Choice({ icon: I, value, options, onChange, placeholder, render, disabl
 }
 
 // ======================================================================
-const NEXT = { todo: 'progress', urgent: 'progress', progress: 'done', postponed: 'progress', done: 'todo', blocked: 'todo' }
+// წრეზე დაჭერა: მიმდინარე (მეორე დაჭერით უკან). შესრულება ცალკე ღილაკითაა.
+const NEXT = { todo: 'progress', urgent: 'progress', progress: 'todo', postponed: 'progress', done: 'progress', blocked: 'progress' }
 const TITLES = { mine: 'ჩემი დავალებები', received: 'მიღებული', given: 'გაცემული', all: 'ყველა დავალება' }
 
 function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate, title, person: personEmail, top }) {
@@ -637,6 +638,13 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
       {t.comment_count > 0 && <span className="inline-flex items-center gap-1 text-[12px] text-mute" aria-label={`${t.comment_count} კომენტარი`}><MessageSquare size={13} />{t.comment_count}</span>}
       {dueText && !closed && (
         <span className={`shrink-0 whitespace-nowrap text-[12px] tabular-nums ${overdue ? 'font-medium text-danger' : soon ? 'font-medium text-accent' : 'text-mute'}`}>{dueText}</span>
+      )}
+      {canStatus && !t._pending && (
+        t.status === 'done'
+          ? <button onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: 'todo' }) }} title="დაბრუნება" aria-label="შესრულების გაუქმება"
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12px] text-mute transition-colors hover:bg-soft hover:text-ink"><RotateCcw size={13} /> დაბრუნება</button>
+          : <button onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: 'done' }) }} title="შესრულებულია" aria-label="მონიშნე შესრულებულად"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line text-mute transition-colors hover:border-ink hover:bg-ink hover:text-white"><Check size={15} strokeWidth={2.5} /></button>
       )}
     </li>
   )
