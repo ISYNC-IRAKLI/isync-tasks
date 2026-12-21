@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import {
@@ -33,8 +33,23 @@ export default function App() {
 }
 
 const Splash = () => <div className="grid h-full place-items-center"><Logo big /></div>
+
+// პაროლის ველი "თვალით" — დაჭერით ჩანს რას წერ
+function PasswordInput(props) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={show ? 'text' : 'password'} className="field pr-9" />
+      <button type="button" tabIndex={-1} onClick={() => setShow((v) => !v)} title={show ? 'დამალვა' : 'ჩვენება'}
+        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 text-mute hover:text-ink">
+        {show ? <EyeOff size={17} /> : <Eye size={17} />}
+      </button>
+    </div>
+  )
+}
+
 const Logo = ({ big }) => (
-  <span className={`select-none font-bold tracking-[-0.04em] ${big ? 'text-[44px]' : 'text-[26px]'}`}>ISYNC<span>.</span></span>
+  <span className={`font-logo select-none leading-none ${big ? 'text-[48px]' : 'text-[28px]'}`}>ISync.</span>
 )
 
 // ======================================================================
@@ -65,8 +80,8 @@ function Login({ onDone }) {
           {mode === 'first' && <p className="mt-2 text-[13px] text-mute">ჩაწერე სამსახურის მეილი, რომელიც ადმინმა დაამატა, და მოიფიქრე პაროლი.</p>}
           <div className="mt-8 space-y-5">
             <Field label="ელფოსტა"><input autoFocus={!email} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field" placeholder="name@isync.ge" /></Field>
-            <Field label={mode === 'in' ? 'პაროლი' : 'ახალი პაროლი (მინ. 6 სიმბოლო)'}><input autoFocus={!!email} type="password" required value={pass} onChange={(e) => setPass(e.target.value)} className="field" /></Field>
-            {mode === 'first' && <Field label="გაიმეორე პაროლი"><input type="password" required value={pass2} onChange={(e) => setPass2(e.target.value)} className="field" /></Field>}
+            <Field label={mode === 'in' ? 'პაროლი' : 'ახალი პაროლი (მინ. 6 სიმბოლო)'}><PasswordInput autoFocus={!!email} required value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
+            {mode === 'first' && <Field label="გაიმეორე პაროლი"><PasswordInput required value={pass2} onChange={(e) => setPass2(e.target.value)} /></Field>}
           </div>
           {err && <div className="mt-5 flex items-center gap-2 rounded-xl bg-[#fdeeee] px-3.5 py-2.5 text-[13px] text-[#c4262b]"><AlertTriangle size={14} />{err}</div>}
           <button disabled={busy} className="pill-solid mt-8 w-full justify-center py-3 text-[14px] disabled:opacity-50">
@@ -811,7 +826,7 @@ function ProfileModal({ p, ctx, hasAccount, onClose, onSaved, toast }) {
         <div className="flex items-center justify-between"><span className="text-[14px]">აქტიური</span><Toggle on={active} onChange={setActive} /></div>
         {!isNew && (
           hasAccount
-            ? <Field label="ახალი პაროლი (თუ დაავიწყდა)"><input type="text" value={pass} onChange={(e) => setPass(e.target.value)} placeholder="ცარიელი = არ იცვლება" className="field" /></Field>
+            ? <Field label="ახალი პაროლი (თუ დაავიწყდა)"><PasswordInput value={pass} onChange={(e) => setPass(e.target.value)} placeholder="ცარიელი = არ იცვლება" /></Field>
             : <p className="rounded-xl bg-soft px-3.5 py-2.5 text-[13px] text-mute">ჯერ არ შემოსულა. პირველად შესვლისას თავად შექმნის პაროლს.</p>
         )}
         {isNew && <p className="rounded-xl bg-soft px-3.5 py-2.5 text-[13px] text-mute">შეატყობინე, რომ დააყენოს ISYNC Tasks და დააჭიროს „პირველად შედიხარ?“, შემდეგ ამ მეილით შექმნას პაროლი.</p>}
@@ -830,8 +845,8 @@ function PasswordModal({ onClose, toast }) {
   return (
     <Modal title="პაროლის შეცვლა" onClose={onClose}>
       <form onSubmit={save} className="mt-6 space-y-5">
-        <Field label="ახალი პაროლი (მინ. 6 სიმბოლო)"><input autoFocus type="password" required minLength={6} value={a} onChange={(e) => setA(e.target.value)} className="field" /></Field>
-        <Field label="გაიმეორე"><input type="password" required value={b} onChange={(e) => setB(e.target.value)} className="field" /></Field>
+        <Field label="ახალი პაროლი (მინ. 6 სიმბოლო)"><PasswordInput autoFocus required minLength={6} value={a} onChange={(e) => setA(e.target.value)} /></Field>
+        <Field label="გაიმეორე"><PasswordInput required value={b} onChange={(e) => setB(e.target.value)} /></Field>
         <button disabled={busy} className="pill-solid w-full justify-center py-3 disabled:opacity-50">შეცვლა</button>
       </form>
     </Modal>

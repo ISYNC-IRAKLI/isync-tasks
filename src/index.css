@@ -20,3 +20,11 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .45; cursor: po
   .label { @apply text-[12px] text-mute; }
   .field { @apply w-full border-b border-line bg-transparent py-2 transition-colors focus:border-ink; }
 }
+
+@font-face {
+  font-family: 'Righteous';
+  src: url('./fonts/Righteous-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: block;
+}
+.font-logo { font-family: 'Righteous', sans-serif; }
