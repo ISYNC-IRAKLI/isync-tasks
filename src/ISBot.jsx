@@ -181,7 +181,6 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const [act, setAct] = useState(demo?.act || '') // walk | run | jump | shake
   const [sit, setSit] = useState(!!demo?.sit)
   const [no3d, setNo3d] = useState(false)
-  const [speed, setSpeed] = useState(0)
   const busy = useRef(false), timers = useRef([]), pokes = useRef(0), lastActive = useRef(Date.now())
   const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
 
@@ -191,13 +190,26 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
 
   const bounds = () => [SIDEBAR + 24, Math.max(SIDEBAR + 24, window.innerWidth - BOT_W - 28)]
   const home = () => bounds()[1]
+  // მოძრაობა: requestAnimationFrame + transform (GPU), ეკრანის სიხშირით, რბილი დაძვრით და გაჩერებით
+  const wrap = useRef(null), pos = useRef(x), anim = useRef(0)
+  const place = (v) => { pos.current = v; if (wrap.current) wrap.current.style.transform = `translate3d(${v}px,0,0)` }
+  useEffect(() => () => cancelAnimationFrame(anim.current), [])
   const walkTo = useCallback((nx, pxPerSec = 70) => {
     const [a, b] = bounds(); nx = Math.min(b, Math.max(a, nx))
-    const d = Math.abs(nx - st.current.x); if (d < 4) return 0
+    const from = pos.current, d = Math.abs(nx - from); if (d < 4) return 0
     setSit(false)
-    const ms = reduceMotion() ? 0 : Math.round((d / pxPerSec) * 1000)
-    setFace(nx > st.current.x ? 1 : -1); setSpeed(ms); setAct(pxPerSec > 150 ? 'run' : 'walk'); setX(nx)
-    later(() => setAct((v) => (v === 'walk' || v === 'run' ? '' : v)), ms)
+    // გზის დასაწყისსა და ბოლოში ნელდება, ამიტომ ხანგრძლივობა ოდნავ მეტია
+    const ms = reduceMotion() ? 0 : Math.round((d / pxPerSec) * 1000 * 1.15 + 120)
+    setFace(nx > from ? 1 : -1); setAct(pxPerSec > 150 ? 'run' : 'walk'); setX(nx)
+    cancelAnimationFrame(anim.current)
+    if (!ms) place(nx)
+    else {
+      const t0 = performance.now()
+      const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2) * 0.35 + (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2) * 0.65
+      const step = (now) => { const u = Math.min(1, (now - t0) / ms); place(from + (nx - from) * ease(u)); if (u < 1) anim.current = requestAnimationFrame(step) }
+      anim.current = requestAnimationFrame(step)
+    }
+    later(() => setAct((v) => (v === 'walk' || v === 'run' ? '' : v)), Math.max(0, ms - 80))
     return ms
   }, [])
 
@@ -209,7 +221,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const celebrate = useCallback((text) => {
     clearAll(); setSit(false); busy.current = true; say('happy', text, { hold: 7000 })
     if (reduceMotion()) { busy.current = false; return }
-    const [a, b] = bounds(), cx = st.current.x
+    const [a, b] = bounds(), cx = pos.current
     const far = cx - a > b - cx ? Math.max(a, cx - 260) : Math.min(b, cx + 260)
     setAct('jump')
     later(() => { const t1 = walkTo(far, 320); later(() => { setAct('jump'); later(() => { const t2 = walkTo(home(), 320); later(() => { setAct('jump'); later(() => { setAct(''); busy.current = false }, 900) }, t2) }, 900) }, t1) }, 900)
@@ -274,7 +286,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
       if (!busy.current) say('thinking', pick(opts), { hold: 25000, asking: true })
     }, 90000)
     nextQ()
-    const onResize = () => setX((v) => { const [a, b] = bounds(); return Math.min(b, Math.max(a, v)) })
+    const onResize = () => { const [a, b] = bounds(); const v = Math.min(b, Math.max(a, pos.current)); place(v); setX(v) }
     window.addEventListener('resize', onResize)
     return () => { clearInterval(iv); clearTimeout(qt); clearTimeout(first); window.removeEventListener('mousemove', markActive); window.removeEventListener('keydown', markActive); window.removeEventListener('resize', onResize) }
   }, [enabled, demo, name, openCount, say, walkTo])
@@ -285,7 +297,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
     if (pokes.current >= 4) { pokes.current = 0; angry(pick(LINES.annoyed)); return }
     // გარბის მეორე მხარეს
     clearAll(); busy.current = true
-    const [a, b] = bounds(), cx = st.current.x
+    const [a, b] = bounds(), cx = pos.current
     const target = cx - a > b - cx ? a + Math.random() * Math.min(160, (b - a) / 3) : b - Math.random() * Math.min(160, (b - a) / 3)
     setSit(false); setAct('jump'); say(pick(['excited', 'happy']), pick(LINES.poke), { hold: 4000 })
     later(() => { const t = walkTo(target, 420); later(() => { busy.current = false }, t + 100) }, 350)
@@ -295,7 +307,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   if (!enabled) return null
   const onRight = x > window.innerWidth / 2
   return (
-    <div className="pointer-events-none fixed bottom-3 z-[80]" style={{ left: x, width: BOT_W, transition: `left ${speed}ms linear` }}>
+    <div ref={wrap} className="pointer-events-none fixed bottom-3 left-0 z-[80]" style={{ width: BOT_W, transform: `translate3d(${pos.current}px,0,0)`, willChange: 'transform' }}>
       {msg && (
         <div className={`pointer-events-auto absolute bottom-full mb-2 w-[270px] animate-fadeUp rounded-2xl border border-line bg-white px-4 py-3 shadow-pop ${onRight ? 'right-0 rounded-br-md' : 'left-0 rounded-bl-md'}`} role="status">
           <button onClick={() => { setMsg(null); setAsk(false) }} aria-label="დახურვა" className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={14} /></button>

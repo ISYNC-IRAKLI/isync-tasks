@@ -139,6 +139,8 @@ function buildRobot() {
 }
 
 const lerp = (a, b, k) => a + (b - a) * k
+// კადრის სიხშირისგან დამოუკიდებელი რბილი მიახლოება (60Hz-ზეც და 240Hz-ზეც ერთნაირად)
+const damp = (a, b, rate, dt) => lerp(a, b, 1 - Math.exp(-rate * dt))
 
 // props: mood, moving, running, sitting, facing (-1 მარცხნივ, 1 მარჯვნივ)
 export default function ISBot3D({ mood = 'neutral', moving, running, sitting, facing = 0, size = 76, onFail }) {
@@ -173,7 +175,7 @@ export default function ISBot3D({ mood = 'neutral', moving, running, sitting, fa
     scene.add(r.root); scene.add(r.shadow)
     const c2 = r.cv.getContext('2d')
 
-    const st = { yaw: 0, headYaw: 0, headPitch: 0, sit: 0, lean: 0, phase: 0, look: 0, lookUntil: 0, blinkAt: 2, lastMood: '', drawT: 0 }
+    const st = { walk: 0, run: 0, yaw: 0, headYaw: 0, headPitch: 0, sit: 0, lean: 0, phase: 0, look: 0, lookUntil: 0, blinkAt: 2, lastMood: '', drawT: 0 }
     const clock = new THREE.Clock()
     let raf, alive = true
     const frame = () => {
@@ -185,42 +187,43 @@ export default function ISBot3D({ mood = 'neutral', moving, running, sitting, fa
 
       // ტრიალი: სიარულისას გვერდზე (თითქმის პროფილი), გაჩერებისას კამერისკენ
       const yawT = walking ? p.facing * (p.running ? 1.35 : 1.15) : 0
-      st.yaw = lerp(st.yaw, yawT, 1 - Math.pow(0.0015, dt))
+      st.yaw = damp(st.yaw, yawT, 7, dt)
       r.root.rotation.y = st.yaw
 
       // თავის მოტრიალება: სიარულისას ცოტა კამერისკენ იყურება, დგომისას დროდადრო აქეთ-იქით
       if (t > st.lookUntil) { st.look = walking ? -p.facing * 0.35 : (Math.random() < 0.55 ? 0 : (Math.random() - 0.5) * 1.1); st.lookUntil = t + 1.5 + Math.random() * 3 }
       const headT = walking ? -p.facing * (p.running ? 0.15 : 0.45) : st.look
-      st.headYaw = lerp(st.headYaw, headT, 1 - Math.pow(0.02, dt))
+      st.headYaw = damp(st.headYaw, headT, 4.5, dt)
       r.head.rotation.y = st.headYaw
-      const pitchT = p.mood === 'sleep' || p.mood === 'tired' ? 0.22 : p.mood === 'sad' ? 0.16 : p.mood === 'excited' || p.mood === 'happy' ? -0.08 : 0
-      st.headPitch = lerp(st.headPitch, pitchT, 1 - Math.pow(0.02, dt))
+      const pitchT = p.mood === 'thinking' ? -0.2 : p.mood === 'sleep' || p.mood === 'tired' ? 0.22 : p.mood === 'sad' ? 0.16 : p.mood === 'excited' || p.mood === 'happy' ? -0.08 : 0
+      st.headPitch = damp(st.headPitch, pitchT, 4.5, dt)
       r.head.rotation.x = st.headPitch
       const rollT = p.mood === 'thinking' ? 0.16 + Math.sin(t * 0.8) * 0.04 : p.mood === 'excited' ? Math.sin(t * 2.2) * 0.12 : p.mood === 'sleep' || p.mood === 'tired' ? 0.2 : p.mood === 'sad' ? -0.1 : walking ? 0 : Math.sin(t * 0.5) * 0.04
-      r.head.rotation.z = lerp(r.head.rotation.z, rollT, 0.08)
-      if (p.mood === 'thinking') r.head.rotation.x = lerp(r.head.rotation.x, -0.2, 0.1)
+      r.head.rotation.z = damp(r.head.rotation.z, rollT, 5, dt)
 
       // სიარული: ფეხ-ხელის ქნევა და ტანის რწევა
-      const spd = walking ? (p.running ? 15 : 8.5) : 0
+      const spd = 8.5 + 6.5 * st.run
       st.phase += dt * spd
-      const sw = walking ? Math.sin(st.phase) : 0
-      const amp = p.running ? 0.75 : 0.5
-      st.lean = lerp(st.lean, walking ? (p.running ? 0.22 : 0.08) : 0, 0.15)
+      st.walk = damp(st.walk, walking ? 1 : 0, 10, dt)
+      st.run = damp(st.run, p.running ? 1 : 0, 8, dt)
+      const sw = Math.sin(st.phase) * st.walk
+      const amp = 0.5 + 0.25 * st.run
+      st.lean = damp(st.lean, walking ? (p.running ? 0.22 : 0.08) : 0, 8, dt)
       r.lean.rotation.x = st.lean
 
       // ჯდომა
-      st.sit = lerp(st.sit, p.sitting ? 1 : 0, 1 - Math.pow(0.01, dt))
+      st.sit = damp(st.sit, p.sitting ? 1 : 0, 4.5, dt)
       r.legL.rotation.x = lerp(sw * amp, -1.45, st.sit)
       r.legR.rotation.x = lerp(-sw * amp, -1.45, st.sit)
-      const bob = walking ? Math.abs(Math.sin(st.phase)) * (p.running ? 0.09 : 0.05) : Math.sin(t * 2.1) * 0.015
+      const bob = Math.abs(Math.sin(st.phase)) * (0.05 + 0.04 * st.run) * st.walk + Math.sin(t * 2.1) * 0.015 * (1 - st.walk)
       r.lean.position.y = bob - st.sit * 0.3
-      r.torso.rotation.z = walking ? Math.sin(st.phase) * 0.04 : 0
+      r.torso.rotation.z = Math.sin(st.phase) * 0.04 * st.walk
 
       // ხელები: სიარულისას ქნევა, სიხარულისას ხელის დაქნევა
       const still = !p.sitting && !walking
       const cheer = still && p.mood === 'happy', wave = still && p.mood === 'excited'
       const chin = still && p.mood === 'thinking', point = still && p.mood === 'working'
-      const ease = (o, k, v) => { o[k] = lerp(o[k], v, 0.18) }
+      const ease = (o, k, v) => { o[k] = damp(o[k], v, 11, dt) }
       ease(r.armL.rotation, 'x', walking ? -sw * amp * 0.9 : chin ? -1.9 : 0)
       ease(r.armL.rotation, 'z', cheer ? -2.5 + Math.sin(t * 10) * 0.2 : chin ? 0.6 : -0.3 - st.sit * 0.35)
       ease(r.armR.rotation, 'x', walking ? sw * amp * 0.9 : point ? -1.3 + Math.sin(t * 6) * 0.12 : 0)
@@ -233,7 +236,7 @@ export default function ISBot3D({ mood = 'neutral', moving, running, sitting, fa
       // ეკრანი: მხოლოდ საჭიროებისას ვხატავთ თავიდან
       if (t > st.blinkAt + 0.2) st.blinkAt = t + 2.5 + Math.random() * 3.5
       const animated = p.mood !== 'happy' && p.mood !== 'angry'
-      if (p.mood !== st.lastMood || (animated && t - st.drawT > 1 / 30)) {
+      if (p.mood !== st.lastMood || animated) {
         drawEyes(c2, p.mood, t, st.blinkAt); r.tex.needsUpdate = true; st.lastMood = p.mood; st.drawT = t
       }
       renderer.render(scene, camera)
