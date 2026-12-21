@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import {
-  STATUSES, STATUS_ORDER, OPEN, BUCKETS, bucketOf, sortTasks, isOverdue, deadlineOf, todayKey, addDays, relDue, fmtDay,
+  STATUSES, STATUS_ORDER, OPEN, BUCKETS, WEEKDAYS, bucketOf, sortTasks, isOverdue, deadlineOf, todayKey, addDays, relDue, fmtDay,
   fmtStamp, nowHM, hm, initials,
 } from './lib.js'
 
@@ -32,24 +32,24 @@ export default function App() {
   return <Main meEmail={me} onSignOut={async () => { await api.signOut(); setMe(null) }} />
 }
 
-const Splash = () => <div className="grid h-full place-items-center"><Logo big /></div>
+const Splash = () => <div className="grid h-full place-items-center bg-app"><Logo big /></div>
 
-// პაროლის ველი "თვალით" — დაჭერით ჩანს რას წერ
+// პაროლის ველი "თვალით": დაჭერით ჩანს რას წერ
 function PasswordInput(props) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
-      <input {...props} type={show ? 'text' : 'password'} className="field pr-9" />
-      <button type="button" tabIndex={-1} onClick={() => setShow((v) => !v)} title={show ? 'დამალვა' : 'ჩვენება'}
-        className="absolute right-0 top-1/2 -translate-y-1/2 p-1.5 text-mute hover:text-ink">
+      <input {...props} type={show ? 'text' : 'password'} className="field pr-10" />
+      <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? 'პაროლის დამალვა' : 'პაროლის ჩვენება'} title={show ? 'დამალვა' : 'ჩვენება'}
+        className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-mute transition-colors hover:bg-soft hover:text-ink">
         {show ? <EyeOff size={17} /> : <Eye size={17} />}
       </button>
     </div>
   )
 }
 
-const Logo = ({ big }) => (
-  <span className={`font-logo select-none leading-none ${big ? 'text-[48px]' : 'text-[28px]'}`}>ISync.</span>
+const Logo = ({ big, light }) => (
+  <span className={`font-logo select-none leading-none ${light ? 'text-white' : 'text-ink'} ${big ? 'text-[44px]' : 'text-[26px]'}`}>ISync.</span>
 )
 
 // ======================================================================
@@ -71,39 +71,41 @@ function Login({ onDone }) {
     } catch (e2) { setErr(niceError(e2)) } finally { setBusy(false) }
   }
   return (
-    <div className="flex h-full">
-      <div className="flex flex-1 flex-col justify-between px-14 py-12">
-        <Logo />
-        <form onSubmit={submit} className="w-full max-w-[380px] animate-fadeUp">
-          <div className="label">{mode === 'in' ? 'დავალებები' : 'პირველი შესვლა'}</div>
-          <h1 className="mt-1 text-[40px] font-medium leading-[1.1] tracking-[-0.03em]">{mode === 'in' ? 'შესვლა' : 'შექმენი პაროლი'}</h1>
-          {mode === 'first' && <p className="mt-2 text-[13px] text-mute">ჩაწერე სამსახურის მეილი, რომელიც ადმინმა დაამატა, და მოიფიქრე პაროლი.</p>}
-          <div className="mt-8 space-y-5">
-            <Field label="ელფოსტა"><input autoFocus={!email} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="field" placeholder="name@isync.ge" /></Field>
-            <Field label={mode === 'in' ? 'პაროლი' : 'ახალი პაროლი (მინ. 6 სიმბოლო)'}><PasswordInput autoFocus={!!email} required value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
-            {mode === 'first' && <Field label="გაიმეორე პაროლი"><PasswordInput required value={pass2} onChange={(e) => setPass2(e.target.value)} /></Field>}
-          </div>
-          {err && <div className="mt-5 flex items-center gap-2 rounded-xl bg-[#fdeeee] px-3.5 py-2.5 text-[13px] text-[#c4262b]"><AlertTriangle size={14} />{err}</div>}
-          <button disabled={busy} className="pill-solid mt-8 w-full justify-center py-3 text-[14px] disabled:opacity-50">
-            {busy ? <Loader2 size={15} className="animate-spin" /> : null}{mode === 'in' ? 'შესვლა' : 'პაროლის შექმნა და შესვლა'}
-          </button>
-          <button type="button" onClick={() => { setMode(mode === 'in' ? 'first' : 'in'); setErr('') }} className="mt-4 w-full text-center text-[13px] text-mute underline-offset-4 hover:text-ink hover:underline">
-            {mode === 'in' ? 'პირველად შედიხარ? შექმენი პაროლი' : 'უკვე მაქვს პაროლი: შესვლა'}
-          </button>
-          {isDemo && <p className="mt-6 rounded-xl bg-soft px-3.5 py-2.5 text-[12px] text-mute">დემო რეჟიმი: შედი admin@demo.ge-ით და ნებისმიერი პაროლით.</p>}
-        </form>
-        <div className="text-[12px] text-mute">ISYNC · შიდა სისტემა</div>
-      </div>
-      <div className="hidden w-[44%] items-end bg-ink p-14 text-white lg:flex">
+    <div className="flex h-full bg-app">
+      <div className="hidden w-[42%] max-w-[560px] flex-col justify-between bg-ink p-12 text-white lg:flex">
+        <Logo light />
         <div>
-          <div className="text-[13px] text-white/50">გუნდის დავალებები</div>
-          <p className="mt-3 max-w-[420px] text-[28px] font-medium leading-snug tracking-[-0.02em]">ვინ რას აკეთებს, რა ვადაში და რა ეტაპზეა: ერთ ადგილას.</p>
+          <p className="max-w-[400px] text-[30px] font-medium leading-[1.25] tracking-[-0.02em]">ვინ რას აკეთებს და რა ვადაში. ერთ ადგილას.</p>
         </div>
+        <div className="text-[12px] text-white/50">ISYNC · შიდა სისტემა</div>
+      </div>
+      <div className="flex flex-1 items-center justify-center p-8">
+        <form onSubmit={submit} className="w-full max-w-[380px] animate-fadeUp">
+          <div className="lg:hidden"><Logo /></div>
+          <h1 className="mt-6 text-[36px] font-medium tracking-[-0.03em] lg:mt-0">{mode === 'in' ? 'შესვლა' : 'შექმენი პაროლი'}</h1>
+          <p className="mt-1 text-[13px] text-mute">{mode === 'in' ? 'შედი სამსახურის მეილით და პაროლით.' : 'ჩაწერე მეილი, რომელიც ადმინმა დაამატა, და მოიფიქრე პაროლი.'}</p>
+          <div className="mt-6 space-y-4">
+            <Field label="ელფოსტა"><input autoFocus={!email} type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="field" placeholder="name@isync.ge" /></Field>
+            <Field label={mode === 'in' ? 'პაროლი' : 'ახალი პაროლი (მინ. 6 სიმბოლო)'}><PasswordInput autoFocus={!!email} required autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
+            {mode === 'first' && <Field label="გაიმეორე პაროლი"><PasswordInput required autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} /></Field>}
+          </div>
+          {err && <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-[13px] text-danger"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{err}</div>}
+          <button disabled={busy} className="btn-primary mt-6 h-11 w-full text-[14px]">
+            {busy && <Loader2 size={15} className="animate-spin" />}{mode === 'in' ? 'შესვლა' : 'პაროლის შექმნა და შესვლა'}
+          </button>
+          <div className="mt-5 border-t border-line pt-4 text-center text-[13px] text-mute">
+            {mode === 'in' ? 'პირველად შედიხარ? ' : 'უკვე გაქვს პაროლი? '}
+            <button type="button" onClick={() => { setMode(mode === 'in' ? 'first' : 'in'); setErr('') }} className="font-medium text-ink underline underline-offset-4">
+              {mode === 'in' ? 'შექმენი პაროლი' : 'შესვლა'}
+            </button>
+          </div>
+          {isDemo && <p className="mt-4 rounded-lg bg-brand-bg px-3 py-2.5 text-[12px] text-brand-dark">დემო რეჟიმი: შედი admin@demo.ge-ით და ნებისმიერი პაროლით.</p>}
+        </form>
       </div>
     </div>
   )
 }
-const Field = ({ label, children }) => <label className="block"><span className="label">{label}</span>{children}</label>
+const Field = ({ label, children }) => <label className="block"><span className="mb-1.5 block text-[13px] font-medium text-sub">{label}</span>{children}</label>
 
 // ======================================================================
 function Main({ meEmail, onSignOut }) {
@@ -260,44 +262,46 @@ function Main({ meEmail, onSignOut }) {
   const ctx = { meEmail, isAdmin, nameOf, byEmail, profiles: activeProfiles, types, projects, now }
 
   return (
-    <div className="flex h-full flex-col">
-      <header className="flex h-[72px] shrink-0 items-center gap-10 border-b border-line px-8">
-        <button onClick={() => setView('mine')}><Logo /></button>
-        <nav className="flex items-center gap-6">
+    <div className="flex h-full">
+      <aside className="flex w-[232px] shrink-0 flex-col border-r border-line bg-white">
+        <div className="px-6 pb-6 pt-7"><button onClick={() => setView('mine')} aria-label="მთავარი"><Logo /></button></div>
+        <nav className="flex flex-col gap-0.5 px-3" aria-label="ნავიგაცია">
           {views.map((n) => (
-            <button key={n.id} onClick={() => { setView(n.id); setSelectedId(null) }} className={`relative flex items-center gap-1.5 py-1 text-[15px] transition-colors ${view === n.id ? 'text-ink' : 'text-mute hover:text-ink'}`}>
-              {n.label}{n.count ? <span className="text-[12px] tabular-nums text-mute">{n.count}</span> : null}
-              <span className={`absolute -bottom-0.5 left-0 h-px bg-ink transition-all duration-300 ${view === n.id ? 'w-full' : 'w-0'}`} />
+            <button key={n.id} onClick={() => { setView(n.id); setSelectedId(null) }} aria-current={view === n.id ? 'page' : undefined}
+              className={`flex h-10 items-center gap-3 rounded-xl px-3 text-[14px] transition-colors duration-150 ${view === n.id ? 'bg-ink text-white' : 'text-sub hover:bg-soft hover:text-ink'}`}>
+              <n.icon size={17} className={view === n.id ? 'text-white' : 'text-mute'} />
+              <span className="flex-1 text-left">{n.label}</span>
+              {n.count ? <span className={`text-[12px] tabular-nums ${view === n.id ? 'text-white/60' : 'text-mute'}`}>{n.count}</span> : null}
             </button>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-4">
-          {!online && <span className="rounded-full bg-[#fff4e5] px-3 py-1 text-[12px] text-[#a35a00]">კავშირი არ არის</span>}
-          {overdueMine > 0 && <button onClick={() => setView('mine')} className="inline-flex items-center gap-1.5 rounded-full bg-[#fdeeee] px-3 py-1 text-[12px] text-[#c4262b]"><AlertTriangle size={13} /> ვადაგასული: {overdueMine}</button>}
-          <span className="tabular-nums text-[13px] text-mute">{nowHM()}</span>
+        <div className="mt-auto space-y-2 p-3">
+          {!online && <div className="rounded-xl bg-[#FFF7ED] px-3 py-2 text-[12px] text-[#C2410C]">კავშირი არ არის</div>}
           <UserMenu me={meP} onPassword={() => setModal('password')} onSettings={() => setModal('settings')} onSignOut={onSignOut} />
         </div>
-      </header>
-      <UpdateBar />
+      </aside>
 
-      <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          {view === 'team' ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} /> : (
-            <TaskList key={view} view={view} tasks={listFor} ctx={ctx} selectedId={selectedId}
-              onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onCreate={create} onUpdate={update} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <UpdateBar />
+        <div className="flex min-h-0 flex-1">
+          <main className="min-w-0 flex-1 overflow-y-auto">
+            {view === 'team' ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} /> : (
+              <TaskList key={view} view={view} tasks={listFor} ctx={ctx} selectedId={selectedId}
+                onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onCreate={create} onUpdate={update} />
+            )}
+          </main>
+          {selected && view !== 'team' && (
+            <DetailPanel key={selected.id} task={selected} ctx={ctx} tick={commentTick} onClose={() => setSelectedId(null)} onUpdate={update} onRemove={remove} toast={toast} />
           )}
-        </main>
-        {selected && view !== 'team' && (
-          <DetailPanel key={selected.id} task={selected} ctx={ctx} tick={commentTick} onClose={() => setSelectedId(null)} onUpdate={update} onRemove={remove} toast={toast} />
-        )}
+        </div>
       </div>
 
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}
 
-      <div className="pointer-events-none fixed bottom-6 left-1/2 z-[120] flex -translate-x-1/2 flex-col items-center gap-2">
+      <div className="pointer-events-none fixed bottom-6 left-1/2 z-[120] flex -translate-x-1/2 flex-col items-center gap-2" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={`flex max-w-[560px] animate-fadeUp items-center gap-2.5 rounded-full px-5 py-2.5 text-[13px] shadow-[0_8px_30px_rgba(0,0,0,.12)] ${t.kind === 'alert' ? 'bg-[#e5484d] text-white' : 'bg-ink text-white'}`}>
+          <div key={t.id} className={`flex max-w-[560px] animate-fadeUp items-center gap-2.5 rounded-full px-5 py-2.5 text-[13px] shadow-pop ${t.kind === 'alert' ? 'bg-danger text-white' : 'bg-ink text-white'}`}>
             {t.kind === 'alert' ? <Bell size={15} /> : <Check size={15} />}<span className="truncate">{t.text}</span>
           </div>
         ))}
@@ -321,13 +325,15 @@ function UpdateBar() {
 
 function UserMenu({ me, onPassword, onSettings, onSignOut }) {
   return (
-    <Popover button={(open) => (
-      <span className={`inline-flex items-center gap-2 rounded-full border py-1 pl-1 pr-3 text-[13px] transition ${open ? 'border-ink' : 'border-line hover:border-ink'}`}>
-        <Avatar name={me.name} /> {me.name.split(' ')[0]} <ChevronDown size={13} className="text-mute" />
+    <Popover align="left" width={232} button={(open) => (
+      <span className={`flex w-[208px] items-center gap-2.5 rounded-xl px-2 py-2 text-left transition-colors ${open ? 'bg-soft' : 'hover:bg-soft'}`}>
+        <Avatar name={me.name} size={30} />
+        <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{me.name}</span><span className="block truncate text-[11px] text-mute">{me.role === 'admin' ? 'ადმინი' : 'თანამშრომელი'}</span></span>
+        <ChevronDown size={14} className="text-mute" />
       </span>
     )}>
       {(close) => (<>
-        <div className="px-3 pb-2 pt-1.5"><div className="text-[14px] font-medium">{me.name}</div><div className="text-[12px] text-mute">{me.email}{me.role === 'admin' ? ' · ადმინი' : ''}</div></div>
+        <div className="px-3 pb-2 pt-1.5 text-[12px] text-mute">{me.email}</div>
         <MenuItem icon={Settings} onClick={() => { close(); onSettings() }}>პარამეტრები</MenuItem>
         <MenuItem icon={KeyRound} onClick={() => { close(); onPassword() }}>პაროლის შეცვლა</MenuItem>
         <MenuItem icon={LogOut} onClick={() => { close(); onSignOut() }}>გასვლა</MenuItem>
@@ -358,16 +364,19 @@ function Popover({ button, children, width = 240, align = 'right', disabled }) {
   useEffect(() => {
     if (!pos) return
     const close = (e) => { if (!menu.current?.contains(e.target) && !btn.current?.contains(e.target)) setPos(null) }
+    const r0 = btn.current?.getBoundingClientRect()
     const shut = () => setPos(null), esc = (e) => e.key === 'Escape' && setPos(null)
-    document.addEventListener('mousedown', close); window.addEventListener('resize', shut); window.addEventListener('scroll', shut, true); window.addEventListener('keydown', esc)
-    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('resize', shut); window.removeEventListener('scroll', shut, true); window.removeEventListener('keydown', esc) }
+    // close on scroll only if the button really moved (focus can cause tiny layout scrolls)
+    const onScroll = (e) => { if (menu.current?.contains(e.target)) return; const r = btn.current?.getBoundingClientRect(); if (!r || !r0 || Math.abs(r.top - r0.top) > 6) setPos(null) }
+    document.addEventListener('mousedown', close); window.addEventListener('resize', shut); window.addEventListener('scroll', onScroll, true); window.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); window.removeEventListener('resize', shut); window.removeEventListener('scroll', onScroll, true); window.removeEventListener('keydown', esc) }
   }, [pos])
   const style = { width, [align === 'right' ? 'right' : 'left']: pos?.x, [pos?.up ? 'bottom' : 'top']: pos?.y }
   return (
     <span onClick={(e) => e.stopPropagation()} className="inline-flex">
       <button type="button" ref={btn} onClick={toggle} className={disabled ? 'cursor-default' : ''}>{button(!!pos)}</button>
       {pos && createPortal(
-        <div ref={menu} onClick={(e) => e.stopPropagation()} style={style} className="fixed z-[100] max-h-[60vh] animate-fadeUp overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-[0_16px_50px_rgba(0,0,0,.16)]">
+        <div ref={menu} data-popover onClick={(e) => e.stopPropagation()} style={style} className="fixed z-[100] max-h-[60vh] animate-fadeUp overflow-y-auto rounded-2xl border border-line bg-white p-1.5 shadow-pop">
           {children(() => setPos(null))}
         </div>, document.body)}
     </span>
@@ -385,12 +394,12 @@ function StatusIcon({ status, size = 20 }) {
   if (status === 'postponed') return <span className="grid place-items-center rounded-full border-2" style={{ ...base, borderColor: c }}><Clock size={size * 0.55} color={c} strokeWidth={2.5} /></span>
   return <span className="block rounded-full border-2 border-[#c9c9c9] transition-colors group-hover/st:border-ink" style={base} />
 }
-function StatusPicker({ value, onChange }) {
+function StatusPicker({ value, onChange, align = 'right' }) {
   const s = STATUSES[value]
   return (
-    <Popover width={224} button={() => (
-      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-[12px] transition hover:brightness-95 ${s.tone}`}>
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: value === 'urgent' ? '#fff' : s.dot }} />{s.label}
+    <Popover width={224} align={align} button={() => (
+      <span className={`inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-medium transition hover:brightness-95 ${s.tone}`}>
+        <span className="h-1.5 w-1.5 rounded-full" style={{ background: value === 'urgent' ? '#fff' : s.dot }} />{s.label}<ChevronDown size={12} className="opacity-60" />
       </span>
     )}>
       {(close) => STATUS_ORDER.map((k) => (
@@ -421,113 +430,110 @@ function Choice({ icon: I, value, options, onChange, placeholder, render, disabl
 
 // ======================================================================
 const NEXT = { todo: 'progress', urgent: 'progress', progress: 'done', postponed: 'progress', done: 'todo', blocked: 'todo' }
-const TITLES = {
-  mine: ['ჩემი დავალებები', 'რაც მე უნდა გავაკეთო'],
-  given: ['გაცემული', 'რაც სხვებს დავავალე'],
-  all: ['ყველა დავალება', 'მთელი გუნდი'],
-}
+const TITLES = { mine: 'ჩემი დავალებები', given: 'გაცემული', all: 'ყველა დავალება' }
 
 function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }) {
-  const [filter, setFilter] = useState('open')
+  const [tab, setTab] = useState('open') // open | closed
   const [project, setProject] = useState('')
   const [person, setPerson] = useState('')
   const [query, setQuery] = useState('')
-  const [showClosed, setShowClosed] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
   const today = todayKey()
 
   const filtered = useMemo(() => {
-    let l = tasks
-    if (filter === 'open') l = l.filter((t) => OPEN(t.status) || (showClosed && !OPEN(t.status)))
-    else if (filter !== 'all') l = l.filter((t) => t.status === filter)
+    let l = tasks.filter((t) => (tab === 'open' ? OPEN(t.status) : !OPEN(t.status)))
     if (project) l = l.filter((t) => t.project === project)
     if (person) l = l.filter((t) => (view === 'mine' ? t.created_by : t.assignee) === person)
     if (query.trim()) { const q = query.toLowerCase(); l = l.filter((t) => (t.title + ' ' + t.details + ' ' + t.project + ' ' + t.type).toLowerCase().includes(q)) }
     return sortTasks(l)
-  }, [tasks, filter, project, person, query, showClosed, view])
+  }, [tasks, tab, project, person, query, view])
 
   const groups = useMemo(() => {
+    if (tab === 'closed') return filtered.length ? [['closed', 'დასრულებული', filtered]] : []
     const g = {}
     filtered.forEach((t) => { const b = bucketOf(t, today); (g[b] = g[b] || []).push(t) })
     return BUCKETS.filter(([b]) => g[b]?.length).map(([b, label]) => [b, label, g[b]])
-  }, [filtered, today])
+  }, [filtered, today, tab])
 
-  const counts = useMemo(() => { const c = { all: tasks.length, open: 0 }; STATUS_ORDER.forEach((s) => (c[s] = 0)); tasks.forEach((t) => { c[t.status]++; if (OPEN(t.status)) c.open++ }); return c }, [tasks])
-  const closedCount = tasks.filter((t) => !OPEN(t.status)).length
-  const doneToday = tasks.filter((t) => t.status === 'done' && t.done_at && t.done_at.slice(0, 10) === today).length
-  const dueToday = tasks.filter((t) => t.due === today).length
-  const [title, sub] = TITLES[view]
-  const peopleOpts = ctx.profiles.map((p) => p.email)
+  const open = tasks.filter((t) => OPEN(t.status))
+  const overdue = open.filter((t) => isOverdue(t, ctx.now)).length
+  const todayN = open.filter((t) => t.due === today && !isOverdue(t, ctx.now)).length
+  const closedN = tasks.length - open.length
+  const d = new Date()
+  const headline = open.length === 0 ? 'ყველაფერი გაკეთებულია'
+    : view === 'given' ? `${open.length} დავალება სხვებთან მიმდინარეობს`
+    : todayN + overdue === 0 ? `დღეს ვადიანი დავალება არ არის`
+    : `დღეს ${todayN + overdue} დავალება${overdue ? `, აქედან ${overdue} ვადაგასული` : ''}`
+  const filterOn = !!(project || person)
 
   return (
-    <div className="mx-auto max-w-[960px] px-8 pb-24 pt-10">
-      <div className="flex items-end justify-between gap-6">
-        <div>
-          <div className="label">{sub}</div>
-          <h1 className="mt-1 text-[44px] font-medium leading-[1.05] tracking-[-0.03em]">{title}</h1>
-        </div>
-        <div className="flex gap-8 pb-1.5 text-right">
-          <Stat n={counts.open} label="აქტიური" />
-          <Stat n={dueToday} label="დღის ვადით" />
-          <Stat n={doneToday} label="დღეს შესრულდა" />
-        </div>
-      </div>
+    <div className="mx-auto max-w-[760px] px-10 pb-24 pt-12">
+      <div className="text-[13px] text-mute">{WEEKDAYS[d.getDay()]}, {fmtDay(today)}</div>
+      <h1 className="mt-1 text-[40px] font-medium leading-[1.1] tracking-[-0.03em]">{TITLES[view]}</h1>
+      <p className={`mt-2 text-[15px] ${overdue && view !== 'given' ? 'text-danger' : 'text-sub'}`}>{headline}</p>
 
       <QuickAdd ctx={ctx} view={view} onCreate={onCreate} />
 
-      <div className="mt-10 flex flex-wrap items-center gap-2">
-        <Chip active={filter === 'open'} onClick={() => setFilter('open')} label="აქტიური" n={counts.open} />
-        {STATUS_ORDER.map((s) => <Chip key={s} active={filter === s} onClick={() => setFilter(s)} label={STATUSES[s].label} n={counts[s]} dot={STATUSES[s].dot} />)}
-        <Chip active={filter === 'all'} onClick={() => setFilter('all')} label="ყველა" n={counts.all} />
-      </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Choice icon={FolderOpen} value={project} options={ctx.projects} onChange={setProject} placeholder="ყველა პროექტი" allowEmpty />
-        <Choice icon={User} value={person} options={peopleOpts} onChange={setPerson} render={ctx.nameOf} placeholder={view === 'mine' ? 'ვინც დამავალა' : 'შემსრულებელი'} allowEmpty />
-        <div className="ml-auto flex items-center gap-2 border-b border-line py-1 focus-within:border-ink">
-          <Search size={14} className="text-mute" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="ძებნა" className="w-40 bg-transparent text-[13px] placeholder:text-mute" />
-          {query && <button onClick={() => setQuery('')} className="text-mute hover:text-ink"><X size={13} /></button>}
+      <div className="mt-10 flex items-center gap-1 border-b border-line">
+        {[['open', 'აქტიური', open.length], ['closed', 'დასრულებული', closedN]].map(([k, l, n]) => (
+          <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k}
+            className={`relative -mb-px flex h-10 items-center gap-1.5 px-3 text-[14px] transition-colors ${tab === k ? 'text-ink' : 'text-mute hover:text-ink'}`}>
+            {l}<span className="text-[12px] tabular-nums text-mute">{n}</span>
+            <span className={`absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-ink transition-opacity ${tab === k ? 'opacity-100' : 'opacity-0'}`} />
+          </button>
+        ))}
+        <div className="ml-auto flex items-center gap-1 pb-1">
+          {(searchOpen || query) ? (
+            <div className="flex h-8 items-center gap-2 rounded-full border border-line px-3 focus-within:border-ink">
+              <Search size={14} className="text-mute" />
+              <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} onBlur={() => !query && setSearchOpen(false)} placeholder="ძებნა" aria-label="ძებნა" className="w-36 bg-transparent text-[13px] placeholder:text-mute" />
+              {query && <button onClick={() => { setQuery(''); setSearchOpen(false) }} aria-label="გასუფთავება" className="text-mute hover:text-ink"><X size={13} /></button>}
+            </div>
+          ) : <button onClick={() => setSearchOpen(true)} className="grid h-8 w-8 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink" aria-label="ძებნა" title="ძებნა"><Search size={16} /></button>}
+          <Popover align="right" width={260} button={(o) => (
+            <span className={`relative grid h-8 w-8 place-items-center rounded-full transition-colors ${o || filterOn ? 'bg-ink text-white' : 'text-mute hover:bg-soft hover:text-ink'}`} title="ფილტრი" aria-label="ფილტრი"><SlidersHorizontal size={15} /></span>
+          )}>
+            {() => (
+              <div className="p-1.5">
+                <div className="label px-1.5 pb-1.5">პროექტი</div>
+                <select value={project} onChange={(e) => setProject(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.projects.map((p) => <option key={p}>{p}</option>)}</select>
+                <div className="label px-1.5 pb-1.5 pt-3">{view === 'mine' ? 'ვინც დამავალა' : 'შემსრულებელი'}</div>
+                <select value={person} onChange={(e) => setPerson(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.profiles.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</select>
+                {filterOn && <button onClick={() => { setProject(''); setPerson('') }} className="btn-ghost mt-2 w-full">ფილტრის მოხსნა</button>}
+              </div>
+            )}
+          </Popover>
         </div>
       </div>
 
       {groups.map(([b, label, list]) => (
-        <section key={b} className="mt-8">
-          <div className={`label mb-2 flex items-center gap-2 ${b === 'overdue' ? '!text-[#c4262b]' : ''}`}>{label}<span className="tabular-nums">{list.length}</span></div>
-          <ul className="border-t border-line">
-            {list.map((t, i) => <TaskRow key={t.id} t={t} i={i} ctx={ctx} view={view} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onUpdate={onUpdate} />)}
-          </ul>
+        <section key={b} className="mt-7">
+          <h2 className={`mb-1 text-[12px] font-medium uppercase tracking-[0.04em] ${b === 'overdue' ? 'text-danger' : 'text-mute'}`}>{label} <span className="tabular-nums">· {list.length}</span></h2>
+          <ul>{list.map((t, i) => <TaskRow key={t.id} t={t} i={i} ctx={ctx} view={view} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onUpdate={onUpdate} />)}</ul>
         </section>
       ))}
 
-      {filter === 'open' && closedCount > 0 && (
-        <button onClick={() => setShowClosed((v) => !v)} className="pill-ghost mt-6">{showClosed ? 'დასრულებულების დამალვა' : `დასრულებულების ჩვენება (${closedCount})`}</button>
-      )}
       {groups.length === 0 && (
-        <div className="animate-fadeUp py-16 text-center">
-          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line"><Check size={18} className="text-mute" /></div>
-          <p className="mt-4 text-[15px]">{tasks.length ? 'ამ ფილტრით დავალება არ არის' : view === 'given' ? 'ჯერ არავისთვის დაგივალებია' : 'ჯერ დავალება არ გაქვს'}</p>
+        <div className="animate-fadeUp py-20 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-soft"><Check size={20} className="text-ink" /></div>
+          <p className="mt-4 text-[15px] text-sub">{filterOn || query ? 'ამ ფილტრით არაფერი მოიძებნა' : tab === 'closed' ? 'დასრულებული ჯერ არაფერია' : view === 'given' ? 'ჯერ არავისთვის დაგივალებია' : 'ახალი დავალება არ გაქვს'}</p>
         </div>
       )}
-      <p className="mt-10 text-[12px] text-mute">მინიშნება: <Kbd>N</Kbd> ახალი დავალება · <Kbd>Esc</Kbd> პანელის დახურვა · წრეზე დაჭერა სტატუსს ცვლის</p>
     </div>
   )
 }
-const Stat = ({ n, label }) => <div><div className="text-[26px] font-medium tabular-nums leading-none tracking-tight">{n}</div><div className="label mt-1">{label}</div></div>
-const Kbd = ({ children }) => <kbd className="rounded border border-line px-1.5 py-0.5 font-sans text-[11px] text-[#555]">{children}</kbd>
-const Chip = ({ active, onClick, label, n, dot }) => (
-  <button onClick={onClick} className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[13px] transition-colors ${active ? 'border-ink bg-ink text-white' : 'border-line text-[#444] hover:border-ink'}`}>
-    {dot && <span className="h-1.5 w-1.5 rounded-full" style={{ background: dot }} />}{label}<span className={`tabular-nums ${active ? 'text-white/60' : 'text-mute'}`}>{n}</span>
-  </button>
-)
 
 // ----------------------------------------------------------------------
 function QuickAdd({ ctx, view, onCreate }) {
   const [title, setTitle] = useState('')
+  const [focus, setFocus] = useState(false)
   const [assignee, setAssignee] = useState(view === 'mine' ? ctx.meEmail : LS.get('last-assignee', ctx.meEmail))
   const [project, setProject] = useState(LS.get('last-project', ''))
   const [type, setType] = useState('')
   const [due, setDue] = useState(todayKey())
   const [time, setTime] = useState('')
   const [urgent, setUrgent] = useState(false)
+  const box = useRef(null)
   const submit = (e) => {
     e.preventDefault()
     if (!title.trim()) return
@@ -535,31 +541,40 @@ function QuickAdd({ ctx, view, onCreate }) {
     LS.set('last-assignee', assignee); LS.set('last-project', project)
     setTitle(''); setTime(''); setUrgent(false)
   }
+  useEffect(() => {
+    if (!focus) return
+    const away = (e) => { if (!box.current?.contains(e.target) && !e.target.closest?.('[data-popover]')) setFocus(false) }
+    document.addEventListener('mousedown', away); return () => document.removeEventListener('mousedown', away)
+  }, [focus])
   const forOther = assignee !== ctx.meEmail
+  const expanded = focus || !!title
   return (
-    <form onSubmit={submit} className="mt-10">
-      <div className="flex items-center gap-3 border-b border-ink pb-3">
-        <Plus size={20} className="shrink-0" />
-        <input id="quick-add" autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={forOther ? `ახალი დავალება: ${ctx.nameOf(assignee)}` : 'ახალი დავალება…'}
-          className="min-w-0 flex-1 bg-transparent text-[19px] placeholder:text-[#b5b5b5]" />
-        <button type="submit" disabled={!title.trim()} className="pill-solid disabled:opacity-30">{forOther ? 'დავალება' : 'დამატება'} <span className="text-white/50">↵</span></button>
+    <form ref={box} onSubmit={submit} onFocus={() => setFocus(true)}
+      className={`mt-8 rounded-2xl border transition-colors duration-150 ${expanded ? 'border-ink' : 'border-line hover:border-[#BDBDBD]'}`}>
+      <div className="flex items-center gap-3 px-4">
+        <Plus size={18} className="shrink-0 text-mute" />
+        <input id="quick-add" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="ახალი დავალება"
+          placeholder={forOther ? `დაავალე ${ctx.nameOf(assignee)}-ს…` : 'რა უნდა გაკეთდეს?'}
+          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-[#A3A3A3]" />
+        {expanded && <button type="submit" disabled={!title.trim()} className="btn-primary">{forOther ? 'დავალება' : 'დამატება'}</button>}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
-        <Choice icon={User} value={assignee} options={ctx.profiles.map((p) => p.email)} onChange={setAssignee} render={(e) => (e === ctx.meEmail ? 'მე' : ctx.nameOf(e))} placeholder="ვის" />
-        <Choice icon={FolderOpen} value={project} options={ctx.projects} onChange={setProject} placeholder="პროექტი" allowEmpty />
-        <Choice icon={Tag} value={type} options={ctx.types} onChange={setType} placeholder="ტიპი" allowEmpty />
-        <label className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-[3px] transition focus-within:border-ink hover:border-ink">
-          <CalendarDays size={13} className="text-mute" />
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} className="bg-transparent text-[13px]" />
-        </label>
-        <label className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-[3px] transition focus-within:border-ink hover:border-ink">
-          <Clock size={13} className="text-mute" />
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="bg-transparent text-[13px]" />
-        </label>
-        <button type="button" onClick={() => setUrgent((u) => !u)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 transition-colors ${urgent ? 'border-[#e5484d] bg-[#e5484d] text-white' : 'border-line text-[#c4262b] hover:border-[#e5484d]'}`}>
-          <AlertTriangle size={13} /> სასწრაფო
-        </button>
-      </div>
+      {expanded && (
+        <div className="flex animate-fadeUp flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[13px]">
+          <Choice icon={User} value={assignee} options={ctx.profiles.map((p) => p.email)} onChange={setAssignee} render={(e) => (e === ctx.meEmail ? 'მე' : ctx.nameOf(e))} placeholder="ვის" />
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 hover:border-ink focus-within:border-ink">
+            <CalendarDays size={13} className="text-mute" /><input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label="ვადა" className="bg-transparent text-[13px]" />
+          </label>
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-line px-3 hover:border-ink focus-within:border-ink">
+            <Clock size={13} className="text-mute" /><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="საათი" className="bg-transparent text-[13px]" />
+          </label>
+          <Choice icon={FolderOpen} value={project} options={ctx.projects} onChange={setProject} placeholder="პროექტი" allowEmpty />
+          <Choice icon={Tag} value={type} options={ctx.types} onChange={setType} placeholder="ტიპი" allowEmpty />
+          <button type="button" onClick={() => setUrgent((u) => !u)} aria-pressed={urgent}
+            className={`ml-auto inline-flex h-8 items-center gap-1.5 rounded-full border px-3 transition-colors ${urgent ? 'border-danger bg-danger text-white' : 'border-line text-danger hover:border-danger'}`}>
+            <AlertTriangle size={13} /> სასწრაფო
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -571,29 +586,29 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
   const canStatus = ctx.isAdmin || t.assignee === ctx.meEmail || t.created_by === ctx.meEmail
   const mins = t.due_time && OPEN(t.status) && t.due === todayKey() ? Math.round((deadlineOf(t) - ctx.now) / 60000) : null
   const soon = mins !== null && mins > 0 && mins <= 60
-  const who = view === 'mine' ? (t.created_by !== ctx.meEmail ? `დაავალა ${ctx.nameOf(t.created_by)}` : null) : view === 'given' ? `→ ${ctx.nameOf(t.assignee)}` : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
+  const who = view === 'mine' ? (t.created_by !== ctx.meEmail ? ctx.nameOf(t.created_by) : null) : view === 'given' ? ctx.nameOf(t.assignee) : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
+  const dueText = !t.due ? null : overdue ? `ვადა გავიდა · ${relDue(t.due)}${t.due_time ? ' ' + hm(t.due_time) : ''}` : soon ? `${mins} წთ დარჩა` : `${relDue(t.due)}${t.due_time ? ', ' + hm(t.due_time) : ''}`
+  const special = t.status !== 'todo' && t.status !== 'done' && t.status !== 'urgent'
   return (
-    <li onClick={onSelect} style={{ animationDelay: `${Math.min(i, 10) * 20}ms` }}
-      className={`group relative flex animate-fadeUp cursor-pointer items-center gap-4 border-b border-line py-4 pl-1 pr-2 transition-colors ${selected ? 'bg-soft' : 'hover:bg-[#fafafa]'} ${t._pending ? 'opacity-60' : ''}`}>
-      {(overdue || t.status === 'urgent') && <span className="absolute left-[-14px] top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-full bg-[#e5484d]" />}
-      <button disabled={!canStatus || t._pending} title={`შემდეგი სტატუსი: ${STATUSES[NEXT[t.status]].label}`} onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: NEXT[t.status] }) }} className="group/st shrink-0 transition-transform active:scale-90">
+    <li onClick={onSelect} onKeyDown={(e) => e.key === 'Enter' && onSelect()} tabIndex={0} style={{ animationDelay: `${Math.min(i, 10) * 15}ms` }}
+      className={`group flex animate-fadeUp cursor-pointer items-center gap-3.5 rounded-xl px-3 py-3 transition-colors duration-150 ${selected ? 'bg-soft' : 'hover:bg-[#FAFAFA]'} ${t._pending ? 'opacity-60' : ''}`}>
+      <button disabled={!canStatus || t._pending} aria-label={`სტატუსი: ${STATUSES[t.status].label}. შემდეგი: ${STATUSES[NEXT[t.status]].label}`} title={`შემდეგი: ${STATUSES[NEXT[t.status]].label}`}
+        onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: NEXT[t.status] }) }} className="group/st grid h-7 w-7 shrink-0 place-items-center rounded-full transition-transform active:scale-90">
         <StatusIcon status={t.status} />
       </button>
       <div className="min-w-0 flex-1">
-        <div className={`line-clamp-2 text-[16px] ${closed ? 'text-mute' : ''} ${t.status === 'done' ? 'line-through decoration-[#bbb]' : ''} ${t.status === 'urgent' ? 'font-medium text-[#c4262b]' : ''}`}>{t.title}</div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-mute">
-          {who && <span className="inline-flex items-center gap-1 text-[#555]"><User size={12} />{who}</span>}
-          {t.due && (
-            <span className={`inline-flex items-center gap-1 ${overdue ? 'font-medium text-[#e5484d]' : soon ? 'text-[#c27c0e]' : ''}`}>
-              <Clock size={12} />{overdue ? `ვადა გავიდა · ${relDue(t.due)}${t.due_time ? ' ' + hm(t.due_time) : ''}` : soon ? `${hm(t.due_time)} · დარჩა ${mins} წთ` : `${relDue(t.due)}${t.due_time ? ', ' + hm(t.due_time) : ''}`}
-            </span>
-          )}
-          {t.project && <span>{t.project}</span>}
-          {t.type && <span>{t.type}</span>}
-          {t.comment_count > 0 && <span className="inline-flex items-center gap-1"><MessageSquare size={12} />{t.comment_count}</span>}
-        </div>
+        <div className={`truncate text-[15px] ${closed ? 'text-mute' : 'text-ink'} ${t.status === 'done' ? 'line-through decoration-[#C4C4C4]' : ''} ${t.status === 'urgent' ? 'font-medium' : ''}`}>{t.title}</div>
+        {(who || special) && (
+          <div className="mt-0.5 truncate text-[12px] text-mute">
+            {special && <span style={{ color: STATUSES[t.status].dot }}>{STATUSES[t.status].label}</span>}
+            {special && who && ' · '}{who}
+          </div>
+        )}
       </div>
-      {canStatus ? <StatusPicker value={t.status} onChange={(s) => onUpdate(t.id, { status: s })} /> : <span className={`rounded-full px-3 py-1 text-[12px] ${STATUSES[t.status].tone}`}>{STATUSES[t.status].label}</span>}
+      {t.comment_count > 0 && <span className="inline-flex items-center gap-1 text-[12px] text-mute" aria-label={`${t.comment_count} კომენტარი`}><MessageSquare size={13} />{t.comment_count}</span>}
+      {dueText && !closed && (
+        <span className={`shrink-0 whitespace-nowrap text-[12px] tabular-nums ${overdue ? 'font-medium text-danger' : soon ? 'font-medium text-accent' : 'text-mute'}`}>{dueText}</span>
+      )}
     </li>
   )
 }
@@ -626,62 +641,64 @@ function DetailPanel({ task: t, ctx, tick, onClose, onUpdate, onRemove, toast })
   const overdue = isOverdue(t, ctx.now)
 
   return (
-    <aside className="flex w-[440px] shrink-0 animate-slideIn flex-col border-l border-line bg-white">
-      <div className="flex items-center justify-between px-7 pt-6">
-        <span className="label">დავალება</span>
-        <button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-full text-mute transition hover:bg-soft hover:text-ink" title="დახურვა (Esc)"><X size={16} /></button>
+    <aside className="flex w-[420px] shrink-0 animate-slideIn flex-col border-l border-line bg-white" aria-label="დავალების დეტალები">
+      <div className="flex items-center justify-between px-6 pt-5">
+        {canStatus ? <StatusPicker align="left" value={t.status} onChange={(k) => onUpdate(t.id, { status: k })} /> : <span className={`rounded-full px-3 py-1 text-[12px] ${STATUSES[t.status].tone}`}>{STATUSES[t.status].label}</span>}
+        <button onClick={onClose} aria-label="დახურვა" className="grid h-9 w-9 place-items-center rounded-full text-mute transition hover:bg-soft hover:text-ink" title="დახურვა (Esc)"><X size={17} /></button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-7 pb-6">
-        <textarea value={title} readOnly={!canEdit || pending} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        <textarea value={title} readOnly={!canEdit || pending} onChange={(e) => setTitle(e.target.value)} onBlur={saveTitle} aria-label="სათაური"
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }} rows={2}
-          className="mt-3 w-full resize-none bg-transparent text-[22px] font-medium leading-snug tracking-[-0.01em]" />
-        <div className="flex items-center gap-2 text-[13px] text-mute">
-          <Avatar name={ctx.nameOf(t.created_by)} size={20} /> {ctx.nameOf(t.created_by)} <span>→</span> <Avatar name={ctx.nameOf(t.assignee)} size={20} /> {ctx.nameOf(t.assignee)}
+          className="mt-4 w-full resize-none bg-transparent text-[22px] font-medium leading-snug tracking-[-0.01em]" />
+        <div className="flex items-center gap-2 text-[13px] text-sub">
+          <Avatar name={ctx.nameOf(t.created_by)} size={22} /> {ctx.nameOf(t.created_by)} <ArrowRight size={13} className="text-mute" /> <Avatar name={ctx.nameOf(t.assignee)} size={22} /> {ctx.nameOf(t.assignee)}
         </div>
-        {overdue && <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#fdeeee] px-3.5 py-2.5 text-[13px] text-[#c4262b]"><AlertTriangle size={14} />ვადა გავიდა და დავალება ჯერ არ არის შესრულებული</div>}
+        {overdue && <div role="alert" className="mt-4 flex items-center gap-2 rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-danger"><AlertTriangle size={14} />ვადა გავიდა</div>}
 
-        <Section label="სტატუსი">
-          <div className="grid grid-cols-2 gap-2">
-            {STATUS_ORDER.map((k) => (
-              <button key={k} disabled={!canStatus || pending} onClick={() => onUpdate(t.id, { status: k })}
-                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-[13px] transition disabled:opacity-50 ${t.status === k ? 'border-ink' : 'border-line text-[#555] hover:border-[#bbb]'}`}>
-                <StatusIcon status={k} size={15} />{STATUSES[k].label}
-              </button>
-            ))}
-          </div>
-        </Section>
+        {canStatus && t.status !== 'done' && !pending && (
+          <button onClick={() => onUpdate(t.id, { status: 'done' })} className="btn-primary mt-5 h-11 w-full text-[14px]"><Check size={16} /> შესრულებულია</button>
+        )}
 
         <Section label="ვადა">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 transition focus-within:border-ink">
+          <div className="flex gap-2">
+            <label className="flex h-10 flex-1 items-center gap-2 rounded-xl border border-line px-3 transition focus-within:border-ink">
               <CalendarDays size={14} className="text-mute" />
-              <input type="date" disabled={!canStatus || pending} value={t.due || ''} onChange={(e) => onUpdate(t.id, { due: e.target.value || null })} className="w-full bg-transparent text-[13px]" />
+              <input type="date" disabled={!canStatus || pending} value={t.due || ''} onChange={(e) => onUpdate(t.id, { due: e.target.value || null })} aria-label="თარიღი" className="w-full bg-transparent text-[13px]" />
             </label>
-            <label className="flex items-center gap-2 rounded-xl border border-line px-3 py-2 transition focus-within:border-ink">
+            <label className="flex h-10 w-[130px] items-center gap-2 rounded-xl border border-line px-3 transition focus-within:border-ink">
               <Clock size={14} className="text-mute" />
-              <input type="time" disabled={!canStatus || pending} value={hm(t.due_time)} onChange={(e) => onUpdate(t.id, { due_time: e.target.value || null })} className="w-full bg-transparent text-[13px]" />
-              {t.due_time && canStatus && <button onClick={() => onUpdate(t.id, { due_time: null })} className="text-mute hover:text-ink"><X size={13} /></button>}
+              <input type="time" disabled={!canStatus || pending} value={hm(t.due_time)} onChange={(e) => onUpdate(t.id, { due_time: e.target.value || null })} aria-label="საათი" className="w-full bg-transparent text-[13px]" />
             </label>
           </div>
           {canStatus && OPEN(t.status) && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {t.due !== todayKey() && <button className="pill-ghost border border-line" onClick={() => onUpdate(t.id, { due: todayKey() })}>დღეს</button>}
-              <button className="pill-ghost border border-line" onClick={() => onUpdate(t.id, { due: addDays(todayKey(), 1) })}>ხვალ</button>
-              <button className="pill-ghost border border-line" onClick={() => onUpdate(t.id, { due: addDays(todayKey(), 7) })}>ერთ კვირაში</button>
+            <div className="mt-2 flex gap-1.5">
+              {[['დღეს', 0], ['ხვალ', 1], ['+1 კვირა', 7]].map(([l, n]) => (
+                <button key={l} className="btn h-8 px-3 text-[12px]" onClick={() => onUpdate(t.id, { due: addDays(todayKey(), n) })}>{l}</button>
+              ))}
             </div>
           )}
         </Section>
 
-        <Section label="დეტალები">
-          <div className="flex flex-wrap gap-2">
+        <Section label="აღწერა">
+          <textarea value={details} readOnly={!canEdit || pending} onChange={(e) => setDetails(e.target.value)} onBlur={saveDetails} rows={3} aria-label="აღწერა"
+            placeholder={canEdit ? 'დაამატე აღწერა…' : 'აღწერა არ არის'} className="w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-[14px] leading-relaxed transition placeholder:text-[#A3A3A3] focus:border-ink" />
+          {t.note && <p className="mt-2 rounded-xl bg-soft px-3.5 py-2.5 text-[13px]"><span className="text-mute">შენიშვნა: </span>{t.note}</p>}
+        </Section>
+
+        <details className="group/more mt-5" open={false}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[13px] text-mute hover:text-ink">
+            <ChevronDown size={14} className="transition-transform group-open/more:rotate-180" /> მეტი: შემსრულებელი, პროექტი, ტიპი
+          </summary>
+          <div className="mt-3 flex flex-wrap gap-2">
             <Choice icon={User} disabled={!canEdit || pending} value={t.assignee} options={ctx.profiles.map((p) => p.email)} render={ctx.nameOf} onChange={(v) => onUpdate(t.id, { assignee: v })} placeholder="შემსრულებელი" />
             <Choice icon={FolderOpen} disabled={!canEdit || pending} value={t.project} options={ctx.projects} onChange={(v) => onUpdate(t.id, { project: v })} placeholder="პროექტი" allowEmpty />
             <Choice icon={Tag} disabled={!canEdit || pending} value={t.type} options={ctx.types} onChange={(v) => onUpdate(t.id, { type: v })} placeholder="ტიპი" allowEmpty />
           </div>
-          <textarea value={details} readOnly={!canEdit || pending} onChange={(e) => setDetails(e.target.value)} onBlur={saveDetails} rows={3}
-            placeholder={canEdit ? 'აღწერა, ნომრები, ბმულები…' : ''} className="mt-3 w-full resize-none rounded-xl border border-line px-3.5 py-2.5 text-[14px] leading-relaxed transition placeholder:text-[#b5b5b5] focus:border-ink" />
-          {t.note && <p className="mt-2 rounded-xl bg-soft px-3.5 py-2.5 text-[13px]"><span className="text-mute">შენიშვნა: </span>{t.note}</p>}
-        </Section>
+          <div className="mt-3 space-y-0.5 text-[12px] text-mute">
+            <div>შეიქმნა {fmtStamp(t.created_at)}</div>
+            {t.status === 'done' && t.done_at && <div>შესრულდა {fmtStamp(t.done_at)}</div>}
+          </div>
+        </details>
 
         <Section label={`კომენტარები${comments?.length ? ` · ${comments.length}` : ''}`}>
           <div ref={listRef} className="space-y-2">
@@ -690,45 +707,39 @@ function DetailPanel({ task: t, ctx, tick, onClose, onUpdate, onRemove, toast })
               const mine = c.author === ctx.meEmail
               return (
                 <div key={c.id} className={`group animate-fadeUp rounded-2xl px-4 py-3 ${mine ? 'ml-8 bg-ink text-white' : 'mr-8 bg-soft'} ${c._pending ? 'opacity-60' : ''}`}>
-                  <div className={`flex items-center justify-between text-[11px] ${mine ? 'text-white/55' : 'text-mute'}`}>
+                  <div className={`flex items-center justify-between text-[11px] ${mine ? 'text-white/60' : 'text-mute'}`}>
                     <span>{mine ? 'მე' : ctx.nameOf(c.author)} · {fmtStamp(c.created_at)}</span>
-                    {(mine || ctx.isAdmin) && !c._pending && <button onClick={() => delComment(c.id)} className="opacity-0 transition hover:text-[#e5484d] group-hover:opacity-100"><Trash2 size={12} /></button>}
+                    {(mine || ctx.isAdmin) && !c._pending && <button onClick={() => delComment(c.id)} aria-label="კომენტარის წაშლა" className="opacity-0 transition hover:text-danger group-hover:opacity-100 focus:opacity-100"><Trash2 size={12} /></button>}
                   </div>
                   <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed">{c.body}</p>
                 </div>
               )
             })}
-            {comments?.length === 0 && <p className="text-[13px] text-mute">კომენტარი ჯერ არ არის.</p>}
           </div>
           {!pending && (
-            <div className="mt-3 flex items-end gap-2 rounded-2xl border border-line p-2 pl-4 transition focus-within:border-ink">
-              <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={2} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-                placeholder="დაწერე კომენტარი… (Enter — გაგზავნა)" className="min-h-[44px] flex-1 resize-none bg-transparent py-1.5 text-[14px] placeholder:text-[#b5b5b5]" />
-              <button onClick={send} disabled={!comment.trim()} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-white transition disabled:opacity-25"><Send size={14} /></button>
+            <div className="mt-3 flex items-end gap-2 rounded-2xl border border-line p-1.5 pl-4 transition focus-within:border-ink">
+              <textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={1} aria-label="კომენტარი" onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+                placeholder="დაწერე კომენტარი…" className="min-h-[36px] flex-1 resize-none bg-transparent py-2 text-[14px] placeholder:text-[#A3A3A3]" />
+              <button onClick={send} disabled={!comment.trim()} aria-label="გაგზავნა" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-white transition disabled:opacity-20"><Send size={14} /></button>
             </div>
           )}
         </Section>
-
-        <div className="mt-8 space-y-1 border-t border-line pt-4 text-[12px] text-mute">
-          <div>შექმნილია: {fmtStamp(t.created_at)}</div>
-          {t.status === 'done' && t.done_at && <div>შესრულდა: {fmtStamp(t.done_at)}</div>}
-          {t.updated_at && <div>ბოლო ცვლილება: {fmtStamp(t.updated_at)}</div>}
+      </div>
+      {canEdit && !pending && (
+        <div className="flex items-center border-t border-line px-6 py-3">
+          {confirmDel ? (
+            <div className="flex items-center gap-2 text-[13px]">
+              <span>წავშალო?</span>
+              <button onClick={() => onRemove(t.id)} className="inline-flex h-8 items-center rounded-full bg-danger px-3.5 text-white">დიახ, წაშალე</button>
+              <button onClick={() => setConfirmDel(false)} className="btn-ghost h-8">გაუქმება</button>
+            </div>
+          ) : <button onClick={() => setConfirmDel(true)} className="btn-ghost h-8 px-2 hover:!text-danger"><Trash2 size={14} /> წაშლა</button>}
         </div>
-      </div>
-      <div className="flex items-center justify-between border-t border-line px-7 py-4">
-        {canEdit && !pending ? (confirmDel ? (
-          <div className="flex items-center gap-2 text-[13px]">
-            <span>წავშალო?</span>
-            <button onClick={() => onRemove(t.id)} className="rounded-full bg-[#e5484d] px-3.5 py-1.5 text-white">დიახ, წაშალე</button>
-            <button onClick={() => setConfirmDel(false)} className="pill-ghost">გაუქმება</button>
-          </div>
-        ) : <button onClick={() => setConfirmDel(true)} className="pill-ghost hover:!text-[#e5484d]"><Trash2 size={14} /> წაშლა</button>) : <span />}
-        {!confirmDel && canStatus && t.status !== 'done' && !pending && <button onClick={() => onUpdate(t.id, { status: 'done' })} className="pill-solid"><Check size={14} /> შესრულებულია</button>}
-      </div>
+      )}
     </aside>
   )
 }
-const Section = ({ label, children }) => <section className="mt-7"><div className="label mb-2.5">{label}</div>{children}</section>
+const Section = ({ label, children }) => <section className="mt-6"><div className="label mb-2">{label}</div>{children}</section>
 
 // ======================================================================
 function TeamView({ ctx, profiles, lists, reload, toast }) {
@@ -736,9 +747,9 @@ function TeamView({ ctx, profiles, lists, reload, toast }) {
   const [accounts, setAccounts] = useState({})
   useEffect(() => { profiles.forEach((p) => api.hasAccount(p.email).then((v) => setAccounts((a) => ({ ...a, [p.email]: v }))).catch(() => {})) }, [profiles])
   return (
-    <div className="mx-auto max-w-[960px] px-8 pb-24 pt-10">
+    <div className="mx-auto max-w-[760px] px-10 pb-24 pt-12">
       <div className="flex items-end justify-between">
-        <div><div className="label">მხოლოდ ადმინისთვის</div><h1 className="mt-1 text-[44px] font-medium leading-[1.05] tracking-[-0.03em]">გუნდი</h1></div>
+        <div><div className="text-[13px] text-mute">მხოლოდ ადმინისთვის</div><h1 className="mt-1 text-[40px] font-medium leading-[1.1] tracking-[-0.03em]">გუნდი</h1></div>
         <button className="pill-solid" onClick={() => setEditing({})}><UserPlus size={14} /> თანამშრომლის დამატება</button>
       </div>
       <ul className="mt-8 border-t border-line">

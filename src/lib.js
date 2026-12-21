@@ -19,12 +19,12 @@ export function relDue(k) {
 }
 
 export const STATUSES = {
-  todo: { label: 'შესასრულებელი', dot: '#9a9a9a', tone: 'text-[#555] bg-[#f1f1f1]' },
-  urgent: { label: 'სასწრაფო', dot: '#e5484d', tone: 'text-white bg-[#e5484d]' },
-  progress: { label: 'მიმდინარე', dot: '#2f6bff', tone: 'text-[#1f4fd1] bg-[#eef3ff]' },
-  postponed: { label: 'გადადებული', dot: '#8b5cf6', tone: 'text-[#6d3fd6] bg-[#f3efff]' },
-  done: { label: 'შესრულებული', dot: '#17a34a', tone: 'text-[#13803b] bg-[#ecf8f0]' },
-  blocked: { label: 'ვერ სრულდება', dot: '#d97706', tone: 'text-[#a35a00] bg-[#fff4e5]' },
+  todo: { label: 'შესასრულებელი', dot: '#A3A3A3', tone: 'text-[#3F3F3F] bg-[#F4F4F4] ring-1 ring-inset ring-[#E8E8E8]' },
+  urgent: { label: 'სასწრაფო', dot: '#DC2626', tone: 'text-white bg-[#DC2626]' },
+  progress: { label: 'მიმდინარე', dot: '#2563EB', tone: 'text-[#1D4ED8] bg-[#EFF6FF] ring-1 ring-inset ring-[#BFDBFE]' },
+  postponed: { label: 'გადადებული', dot: '#7C3AED', tone: 'text-[#6D28D9] bg-[#F5F3FF] ring-1 ring-inset ring-[#DDD6FE]' },
+  done: { label: 'შესრულებული', dot: '#16A34A', tone: 'text-[#15803D] bg-[#F0FDF4] ring-1 ring-inset ring-[#BBF7D0]' },
+  blocked: { label: 'ვერ სრულდება', dot: '#EA580C', tone: 'text-[#C2410C] bg-[#FFF7ED] ring-1 ring-inset ring-[#FED7AA]' },
 }
 export const STATUS_ORDER = ['todo', 'urgent', 'progress', 'postponed', 'done', 'blocked']
 export const OPEN = (s) => s === 'todo' || s === 'urgent' || s === 'progress' || s === 'postponed'
