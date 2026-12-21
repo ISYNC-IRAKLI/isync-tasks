@@ -171,6 +171,11 @@ create policy comments_insert on public.comments for insert to authenticated
 create policy comments_delete on public.comments for delete to authenticated
   using (author = public.me() or public.is_admin());
 
+-- ახალ Supabase პროექტებში ცხრილები ავტომატურად აღარ იხსნება: უფლებებს ხელით ვაძლევთ (RLS მაინც მოქმედებს)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.profiles, public.lists, public.tasks, public.comments to authenticated;
+revoke all on public.profiles, public.lists, public.tasks, public.comments from anon;
+
 grant execute on function public.admin_set_password(text, text) to authenticated;
 grant execute on function public.has_account(text) to authenticated;
 
