@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import {
@@ -288,12 +288,12 @@ function Main({ meEmail, onSignOut }) {
         <UpdateBar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 overflow-y-auto">
-            {view === 'team' ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} /> : (
+            {view === 'team' ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} tasks={tasks} selectedId={selectedId} onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onDeselect={() => setSelectedId(null)} onCreate={create} onUpdate={update} /> : (
               <TaskList key={view} view={view} tasks={listFor} ctx={ctx} selectedId={selectedId}
                 onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onCreate={create} onUpdate={update} />
             )}
           </main>
-          {selected && view !== 'team' && (
+          {selected && (
             <DetailPanel key={selected.id} task={selected} ctx={ctx} tick={commentTick} onClose={() => setSelectedId(null)} onUpdate={update} onRemove={remove} toast={toast} />
           )}
         </div>
@@ -459,7 +459,7 @@ function Choice({ icon: I, value, options, onChange, placeholder, render, disabl
 const NEXT = { todo: 'progress', urgent: 'progress', progress: 'done', postponed: 'progress', done: 'todo', blocked: 'todo' }
 const TITLES = { mine: 'ჩემი დავალებები', received: 'მიღებული', given: 'გაცემული', all: 'ყველა დავალება' }
 
-function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }) {
+function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate, title, person: personEmail, top }) {
   const [tab, setTab] = useState('open') // open | closed
   const [project, setProject] = useState('')
   const [person, setPerson] = useState('')
@@ -470,7 +470,7 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
   const filtered = useMemo(() => {
     let l = tasks.filter((t) => (tab === 'open' ? OPEN(t.status) : !OPEN(t.status)))
     if (project) l = l.filter((t) => t.project === project)
-    if (person) l = l.filter((t) => (view === 'received' ? t.created_by : t.assignee) === person)
+    if (person) l = l.filter((t) => (view === 'received' || view === 'person' ? t.created_by : t.assignee) === person)
     if (query.trim()) { const q = query.toLowerCase(); l = l.filter((t) => (t.title + ' ' + t.details + ' ' + t.project + ' ' + t.type).toLowerCase().includes(q)) }
     return sortTasks(l)
   }, [tasks, tab, project, person, query, view])
@@ -489,17 +489,19 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
   const d = new Date()
   const headline = open.length === 0 ? 'ყველაფერი გაკეთებულია'
     : view === 'given' ? `${open.length} დავალება სხვებთან მიმდინარეობს`
+    : view === 'person' ? `${open.length} აქტიური დავალება${overdue ? `, აქედან ${overdue} ვადაგასული` : ''}`
     : todayN + overdue === 0 ? `დღეს ვადიანი დავალება არ არის`
     : `დღეს ${todayN + overdue} დავალება${overdue ? `, აქედან ${overdue} ვადაგასული` : ''}`
   const filterOn = !!(project || person)
 
   return (
     <div className="mx-auto max-w-[760px] px-10 pb-24 pt-12">
+      {top}
       <div className="text-[13px] text-mute">{WEEKDAYS[d.getDay()]}, {fmtDay(today)}</div>
-      <h1 className="mt-1 text-[40px] font-medium leading-[1.1] tracking-[-0.03em]">{TITLES[view]}</h1>
+      <h1 className="mt-1 text-[40px] font-medium leading-[1.1] tracking-[-0.03em]">{title || TITLES[view]}</h1>
       <p className={`mt-2 text-[15px] ${overdue && view !== 'given' ? 'text-danger' : 'text-sub'}`}>{headline}</p>
 
-      <QuickAdd ctx={ctx} view={view} onCreate={onCreate} />
+      <QuickAdd ctx={ctx} view={view} onCreate={onCreate} defaultAssignee={personEmail} />
 
       <div className="mt-10 flex items-center gap-1 border-b border-line">
         {[['open', 'აქტიური', open.length], ['closed', 'დასრულებული', closedN]].map(([k, l, n]) => (
@@ -524,7 +526,7 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
               <div className="p-1.5">
                 <div className="label px-1.5 pb-1.5">პროექტი</div>
                 <select value={project} onChange={(e) => setProject(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.projects.map((p) => <option key={p}>{p}</option>)}</select>
-                <div className="label px-1.5 pb-1.5 pt-3">{view === 'received' ? 'ვინც დამავალა' : 'შემსრულებელი'}</div>
+                <div className="label px-1.5 pb-1.5 pt-3">{view === 'received' ? 'ვინც დამავალა' : view === 'person' ? 'ვინც დაავალა' : 'შემსრულებელი'}</div>
                 <select value={person} onChange={(e) => setPerson(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.profiles.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</select>
                 {filterOn && <button onClick={() => { setProject(''); setPerson('') }} className="btn-ghost mt-2 w-full">ფილტრის მოხსნა</button>}
               </div>
@@ -551,10 +553,10 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
 }
 
 // ----------------------------------------------------------------------
-function QuickAdd({ ctx, view, onCreate }) {
+function QuickAdd({ ctx, view, onCreate, defaultAssignee }) {
   const [title, setTitle] = useState('')
   const [focus, setFocus] = useState(false)
-  const [assignee, setAssignee] = useState(view === 'mine' || view === 'received' ? ctx.meEmail : LS.get('last-assignee', ctx.meEmail))
+  const [assignee, setAssignee] = useState(defaultAssignee || (view === 'mine' || view === 'received' ? ctx.meEmail : LS.get('last-assignee', ctx.meEmail)))
   const [project, setProject] = useState(LS.get('last-project', ''))
   const [type, setType] = useState('')
   const [due, setDue] = useState(todayKey())
@@ -613,7 +615,7 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
   const canStatus = ctx.isAdmin || t.assignee === ctx.meEmail || t.created_by === ctx.meEmail
   const mins = t.due_time && OPEN(t.status) && t.due === todayKey() ? Math.round((deadlineOf(t) - ctx.now) / 60000) : null
   const soon = mins !== null && mins > 0 && mins <= 60
-  const who = view === 'mine' ? null : view === 'received' ? ctx.nameOf(t.created_by) : view === 'given' ? ctx.nameOf(t.assignee) : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
+  const who = view === 'mine' ? null : view === 'received' || view === 'person' ? (t.created_by === t.assignee ? 'საკუთარი' : ctx.nameOf(t.created_by)) : view === 'given' ? ctx.nameOf(t.assignee) : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
   const dueText = !t.due ? null : overdue ? `ვადა გავიდა · ${relDue(t.due)}${t.due_time ? ' ' + hm(t.due_time) : ''}` : soon ? `${mins} წთ დარჩა` : `${relDue(t.due)}${t.due_time ? ', ' + hm(t.due_time) : ''}`
   const special = t.status !== 'todo' && t.status !== 'done' && t.status !== 'urgent'
   return (
@@ -769,10 +771,24 @@ function DetailPanel({ task: t, ctx, tick, onClose, onUpdate, onRemove, toast })
 const Section = ({ label, children }) => <section className="mt-6"><div className="label mb-2">{label}</div>{children}</section>
 
 // ======================================================================
-function TeamView({ ctx, profiles, lists, reload, toast }) {
+function TeamView({ ctx, profiles, lists, reload, toast, tasks, selectedId, onSelect, onDeselect, onCreate, onUpdate }) {
   const [editing, setEditing] = useState(null) // profile or {} for new
+  const [personEmail, setPersonEmail] = useState(null)
+  const person = profiles.find((p) => p.email === personEmail)
   const [accounts, setAccounts] = useState({})
   useEffect(() => { profiles.forEach((p) => api.hasAccount(p.email).then((v) => setAccounts((a) => ({ ...a, [p.email]: v }))).catch(() => {})) }, [profiles])
+  if (person) {
+    const theirs = tasks.filter((t) => t.assignee === person.email)
+    return (<>
+      <TaskList key={person.email} view="person" tasks={theirs} ctx={ctx} selectedId={selectedId} onSelect={onSelect} onCreate={onCreate} onUpdate={onUpdate}
+        title={person.name} person={person.email}
+        top={<div className="mb-6 flex items-center justify-between">
+          <button onClick={() => { setPersonEmail(null); onDeselect() }} className="btn-ghost -ml-3"><ArrowLeft size={15} /> გუნდი</button>
+          <button onClick={() => setEditing(person)} className="btn"><Settings size={14} /> პროფილი</button>
+        </div>} />
+      {editing && <ProfileModal p={editing} ctx={ctx} hasAccount={accounts[person.email]} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} toast={toast} />}
+    </>)
+  }
   return (
     <div className="mx-auto max-w-[760px] px-10 pb-24 pt-12">
       <div className="flex items-end justify-between">
@@ -781,16 +797,19 @@ function TeamView({ ctx, profiles, lists, reload, toast }) {
       </div>
       <ul className="mt-8 border-t border-line">
         {profiles.map((p) => (
-          <li key={p.email} onClick={() => setEditing(p)} className={`flex cursor-pointer items-center gap-4 border-b border-line py-4 transition-colors hover:bg-[#fafafa] ${p.active ? '' : 'opacity-50'}`}>
+          <li key={p.email} onClick={() => setPersonEmail(p.email)} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setPersonEmail(p.email)} className={`group flex cursor-pointer items-center gap-4 border-b border-line py-4 transition-colors hover:bg-[#fafafa] ${p.active ? '' : 'opacity-50'}`}>
             <Avatar name={p.name} size={34} />
             <div className="min-w-0 flex-1"><div className="text-[16px]">{p.name}</div><div className="text-[12px] text-mute">{p.email}</div></div>
+            <span className="text-[13px] tabular-nums text-sub">{tasks.filter((t) => t.assignee === p.email && OPEN(t.status)).length} აქტიური</span>
             {p.role === 'admin' && <span className="rounded-full bg-ink px-3 py-1 text-[12px] text-white">ადმინი</span>}
             {!p.active && <span className="rounded-full bg-soft px-3 py-1 text-[12px] text-mute">გათიშული</span>}
             <span className={`rounded-full px-3 py-1 text-[12px] ${accounts[p.email] ? 'bg-[#ecf8f0] text-[#13803b]' : 'bg-[#fff4e5] text-[#a35a00]'}`}>{accounts[p.email] === undefined ? '…' : accounts[p.email] ? 'შემოსულია' : 'ჯერ არ შემოსულა'}</span>
+            <button onClick={(e) => { e.stopPropagation(); setEditing(p) }} aria-label={`${p.name}: პროფილის რედაქტირება`} title="პროფილი" className="grid h-8 w-8 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><Pencil size={14} /></button>
+            <ChevronRight size={16} className="text-mute" />
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-[12px] text-mute">ახალი თანამშრომელი პირველად შესვლისას თავად ქმნის პაროლს („პირველად შედიხარ?“). პაროლის დავიწყების შემთხვევაში აქედან დაუყენებ ახალს.</p>
+      <p className="mt-4 text-[12px] text-mute">დააჭირე თანამშრომელს, რომ მისი დავალებები ნახო. ახალი თანამშრომელი პირველად შესვლისას თავად ქმნის პაროლს („პირველად შედიხარ?“). პაროლის დავიწყების შემთხვევაში აქედან დაუყენებ ახალს.</p>
 
       <div className="mt-14 grid grid-cols-2 gap-10">
         <ListEditor title="პროექტები" kind="project" items={lists.filter((l) => l.kind === 'project')} reload={reload} toast={toast} />
