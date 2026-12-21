@@ -37,7 +37,7 @@ jobs:
             fi
             gh release delete "v$V" --yes --cleanup-tag || true
           fi
-          gh release create "v$V" --draft --target "$GITHUB_SHA" --title "Daily Tasks $V" --notes "Daily Tasks $V"
+          gh release create "v$V" --draft --target "$GITHUB_SHA" --title "ISYNC Tasks $V" --notes "ISYNC Tasks $V"
 
       - if: env.SKIP != '1'
         run: npm ci
