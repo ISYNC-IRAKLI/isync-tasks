@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import {
@@ -245,7 +245,8 @@ function Main({ meEmail, onSignOut }) {
   )
 
   const tasks = data.tasks
-  const mine = tasks.filter((t) => t.assignee === meEmail)
+  const mine = tasks.filter((t) => t.assignee === meEmail && t.created_by === meEmail)
+  const received = tasks.filter((t) => t.assignee === meEmail && t.created_by !== meEmail)
   const given = tasks.filter((t) => t.created_by === meEmail && t.assignee !== meEmail)
   const overdueMine = mine.filter((t) => isOverdue(t, now)).length
   const selected = tasks.find((t) => t.id === selectedId) || null
@@ -255,10 +256,11 @@ function Main({ meEmail, onSignOut }) {
 
   const views = [
     { id: 'mine', label: 'ჩემი', icon: Inbox, count: mine.filter((t) => OPEN(t.status)).length },
+    { id: 'received', label: 'მიღებული', icon: ArrowDownLeft, count: received.filter((t) => OPEN(t.status)).length },
     { id: 'given', label: 'გაცემული', icon: ArrowUpRight, count: given.filter((t) => OPEN(t.status)).length },
     ...(isAdmin ? [{ id: 'all', label: 'ყველა', icon: LayoutList }, { id: 'team', label: 'გუნდი', icon: Users }] : []),
   ]
-  const listFor = view === 'mine' ? mine : view === 'given' ? given : tasks
+  const listFor = view === 'mine' ? mine : view === 'received' ? received : view === 'given' ? given : tasks
   const ctx = { meEmail, isAdmin, nameOf, byEmail, profiles: activeProfiles, types, projects, now }
 
   return (
@@ -456,7 +458,7 @@ function Choice({ icon: I, value, options, onChange, placeholder, render, disabl
 
 // ======================================================================
 const NEXT = { todo: 'progress', urgent: 'progress', progress: 'done', postponed: 'progress', done: 'todo', blocked: 'todo' }
-const TITLES = { mine: 'ჩემი დავალებები', given: 'გაცემული', all: 'ყველა დავალება' }
+const TITLES = { mine: 'ჩემი დავალებები', received: 'მიღებული', given: 'გაცემული', all: 'ყველა დავალება' }
 
 function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }) {
   const [tab, setTab] = useState('open') // open | closed
@@ -469,7 +471,7 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
   const filtered = useMemo(() => {
     let l = tasks.filter((t) => (tab === 'open' ? OPEN(t.status) : !OPEN(t.status)))
     if (project) l = l.filter((t) => t.project === project)
-    if (person) l = l.filter((t) => (view === 'mine' ? t.created_by : t.assignee) === person)
+    if (person) l = l.filter((t) => (view === 'received' ? t.created_by : t.assignee) === person)
     if (query.trim()) { const q = query.toLowerCase(); l = l.filter((t) => (t.title + ' ' + t.details + ' ' + t.project + ' ' + t.type).toLowerCase().includes(q)) }
     return sortTasks(l)
   }, [tasks, tab, project, person, query, view])
@@ -523,7 +525,7 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
               <div className="p-1.5">
                 <div className="label px-1.5 pb-1.5">პროექტი</div>
                 <select value={project} onChange={(e) => setProject(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.projects.map((p) => <option key={p}>{p}</option>)}</select>
-                <div className="label px-1.5 pb-1.5 pt-3">{view === 'mine' ? 'ვინც დამავალა' : 'შემსრულებელი'}</div>
+                <div className="label px-1.5 pb-1.5 pt-3">{view === 'received' ? 'ვინც დამავალა' : 'შემსრულებელი'}</div>
                 <select value={person} onChange={(e) => setPerson(e.target.value)} className="field h-9 text-[13px]"><option value="">ყველა</option>{ctx.profiles.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}</select>
                 {filterOn && <button onClick={() => { setProject(''); setPerson('') }} className="btn-ghost mt-2 w-full">ფილტრის მოხსნა</button>}
               </div>
@@ -553,7 +555,7 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate }
 function QuickAdd({ ctx, view, onCreate }) {
   const [title, setTitle] = useState('')
   const [focus, setFocus] = useState(false)
-  const [assignee, setAssignee] = useState(view === 'mine' ? ctx.meEmail : LS.get('last-assignee', ctx.meEmail))
+  const [assignee, setAssignee] = useState(view === 'mine' || view === 'received' ? ctx.meEmail : LS.get('last-assignee', ctx.meEmail))
   const [project, setProject] = useState(LS.get('last-project', ''))
   const [type, setType] = useState('')
   const [due, setDue] = useState(todayKey())
@@ -612,7 +614,7 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
   const canStatus = ctx.isAdmin || t.assignee === ctx.meEmail || t.created_by === ctx.meEmail
   const mins = t.due_time && OPEN(t.status) && t.due === todayKey() ? Math.round((deadlineOf(t) - ctx.now) / 60000) : null
   const soon = mins !== null && mins > 0 && mins <= 60
-  const who = view === 'mine' ? (t.created_by !== ctx.meEmail ? ctx.nameOf(t.created_by) : null) : view === 'given' ? ctx.nameOf(t.assignee) : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
+  const who = view === 'mine' ? null : view === 'received' ? ctx.nameOf(t.created_by) : view === 'given' ? ctx.nameOf(t.assignee) : `${ctx.nameOf(t.created_by)} → ${ctx.nameOf(t.assignee)}`
   const dueText = !t.due ? null : overdue ? `ვადა გავიდა · ${relDue(t.due)}${t.due_time ? ' ' + hm(t.due_time) : ''}` : soon ? `${mins} წთ დარჩა` : `${relDue(t.due)}${t.due_time ? ', ' + hm(t.due_time) : ''}`
   const special = t.status !== 'todo' && t.status !== 'done' && t.status !== 'urgent'
   return (
