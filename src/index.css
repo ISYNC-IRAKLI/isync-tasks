@@ -40,3 +40,5 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="date"]::-webk
 @font-face { font-family: 'DSEG14'; src: url('../node_modules/dseg/fonts/DSEG14-Classic/DSEG14Classic-BoldItalic.woff2') format('woff2'); font-display: block; }
 .font-seg7 { font-family: 'DSEG7', monospace; }
 .font-seg14 { font-family: 'DSEG14', monospace; }
+
+@keyframes introLogo { 0% { opacity: 0; transform: scale(.96); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }

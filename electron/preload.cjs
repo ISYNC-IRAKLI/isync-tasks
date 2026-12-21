@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('desktop', {
   getUpdate: () => ipcRenderer.invoke('update:get'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  setFullScreen: (on) => ipcRenderer.invoke('win:fullscreen', on),
   onUpdate: (cb) => { const h = (_e, s) => cb(s); ipcRenderer.on('update:state', h); return () => ipcRenderer.removeListener('update:state', h) },
 })

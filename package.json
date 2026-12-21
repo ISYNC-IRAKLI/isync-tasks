@@ -1,7 +1,7 @@
 {
   "name": "isync-tasks",
   "productName": "ISYNC Tasks",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "description": "ISYNC — გუნდის დავალებები",
   "author": "ISYNC",
   "private": true,

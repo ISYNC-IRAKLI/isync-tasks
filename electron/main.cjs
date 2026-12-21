@@ -119,6 +119,8 @@ ipcMain.handle('file:import', async () => {
   return fs.readFileSync(filePaths[0], 'utf8')
 })
 
+ipcMain.handle('win:fullscreen', (_e, on) => { if (win && !win.isDestroyed()) win.setFullScreen(!!on) })
+
 ipcMain.handle('notify', (_e, { title, body }) => {
   if (!Notification.isSupported()) return false
   const n = new Notification({ title, body, icon: iconPath(), urgency: 'critical', timeoutType: 'never' })

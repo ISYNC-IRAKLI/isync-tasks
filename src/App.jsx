@@ -27,9 +27,30 @@ export default function App() {
     api.session().then(setMe).catch(() => setMe(null))
     return api.onAuth((e) => setMe(e))
   }, [])
+  const [intro, setIntro] = useState(() => LS.get('intro-day', '') !== todayKey())
+  if (intro) return <Intro onDone={() => { LS.set('intro-day', todayKey()); setIntro(false) }} />
   if (me === undefined) return <Splash />
   if (!me) return <Login onDone={setMe} />
   return <Main meEmail={me} onSignOut={async () => { await api.signOut(); setMe(null) }} />
+}
+
+// დღის პირველი გახსნა: შავი ეკრანი, შუაში ISync. ნელა ჩნდება და ქრება
+function Intro({ onDone }) {
+  const [phase, setPhase] = useState('in') // in -> hold -> out
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    desktop?.setFullScreen?.(true)
+    const steps = reduce ? [[0, 'out'], [400, 'done']] : [[1600, 'hold'], [2800, 'out'], [3700, 'done']]
+    const timers = steps.map(([ms, ph]) => setTimeout(() => (ph === 'done' ? finish() : setPhase(ph)), ms))
+    return () => timers.forEach(clearTimeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const finish = () => { desktop?.setFullScreen?.(false); onDone() }
+  return (
+    <div onClick={finish} className={`fixed inset-0 z-[200] grid cursor-default place-items-center bg-black transition-opacity duration-[900ms] ${phase === 'out' ? 'opacity-0' : 'opacity-100'}`}>
+      <span className="font-logo select-none text-[clamp(56px,9vw,140px)] leading-none text-white" style={{ animation: 'introLogo 1.6s cubic-bezier(.2,.7,.2,1) both' }}>ISync.</span>
+    </div>
+  )
 }
 
 const Splash = () => <div className="grid h-full place-items-center bg-app"><Logo big /></div>
