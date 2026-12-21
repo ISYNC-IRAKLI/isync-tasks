@@ -135,7 +135,7 @@ const Field = ({ label, children }) => <label className="block"><span className=
 function Main({ meEmail, onSignOut }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
-  const [view, setView] = useState(LS.get('view', 'mine'))
+  const [view, setView] = useState(() => { const v = LS.get('view', 'mine'); return v === 'all' ? 'mine' : v })
   const [selectedId, setSelectedId] = useState(null)
   const [toasts, setToasts] = useState([])
   const [modal, setModal] = useState(null) // 'settings' | 'password'
@@ -282,7 +282,7 @@ function Main({ meEmail, onSignOut }) {
     { id: 'mine', label: 'ჩემი', icon: Inbox, count: mine.filter((t) => OPEN(t.status)).length },
     { id: 'received', label: 'მიღებული', icon: ArrowDownLeft, count: received.filter((t) => OPEN(t.status)).length },
     { id: 'given', label: 'გაცემული', icon: ArrowUpRight, count: given.filter((t) => OPEN(t.status)).length },
-    ...(isAdmin ? [{ id: 'all', label: 'ყველა', icon: LayoutList }, { id: 'team', label: 'გუნდი', icon: Users }] : []),
+    ...(isAdmin ? [{ id: 'team', label: 'გუნდი', icon: Users }] : []),
   ]
   const listFor = view === 'mine' ? mine : view === 'received' ? received : view === 'given' ? given : tasks
   const ctx = { meEmail, isAdmin, nameOf, byEmail, profiles: activeProfiles, types, projects, now }
@@ -312,7 +312,7 @@ function Main({ meEmail, onSignOut }) {
         <UpdateBar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 overflow-y-auto">
-            {view === 'team' ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} tasks={tasks} selectedId={selectedId} onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onDeselect={() => setSelectedId(null)} onCreate={create} onUpdate={update} /> : (
+            {view === 'team' && isAdmin ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} tasks={tasks} selectedId={selectedId} onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onDeselect={() => setSelectedId(null)} onCreate={create} onUpdate={update} /> : (
               <TaskList key={view} view={view} tasks={listFor} ctx={ctx} selectedId={selectedId}
                 onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onCreate={create} onUpdate={update} />
             )}
