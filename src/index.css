@@ -35,3 +35,8 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="date"]::-webk
   font-display: block;
 }
 .font-logo { font-family: 'Righteous', sans-serif; }
+
+@font-face { font-family: 'DSEG7'; src: url('../node_modules/dseg/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'DSEG14'; src: url('../node_modules/dseg/fonts/DSEG14-Classic/DSEG14Classic-BoldItalic.woff2') format('woff2'); font-display: block; }
+.font-seg7 { font-family: 'DSEG7', monospace; }
+.font-seg14 { font-family: 'DSEG14', monospace; }

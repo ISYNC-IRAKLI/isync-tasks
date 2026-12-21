@@ -277,7 +277,7 @@ function Main({ meEmail, onSignOut }) {
             </button>
           ))}
         </nav>
-        <div className="mt-auto pb-6 pt-8"><AnalogClock /></div>
+        <div className="mt-auto px-3 pb-5 pt-8"><DigitalWatch /></div>
         <div className="space-y-2 border-t border-line p-3">
           {!online && <div className="rounded-xl bg-[#FFF7ED] px-3 py-2 text-[12px] text-[#C2410C]">კავშირი არ არის</div>}
           <UserMenu me={meP} onPassword={() => setModal('password')} onSettings={() => setModal('settings')} onSignOut={onSignOut} />
@@ -314,26 +314,32 @@ function Main({ meEmail, onSignOut }) {
 }
 
 
-// მინიმალისტური წრიული საათი: საათი, წუთი, წამი
-function AnalogClock({ size = 132 }) {
+// რეტრო ციფრული საათი (LCD, 7-სეგმენტიანი ციფრები)
+const DAYS_EN = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA']
+function DigitalWatch() {
   const [t, setT] = useState(() => new Date())
   useEffect(() => { const iv = setInterval(() => setT(new Date()), 1000); return () => clearInterval(iv) }, [])
-  const s = t.getSeconds(), m = t.getMinutes() + s / 60, h = (t.getHours() % 12) + m / 60
-  const hand = (deg, len, w, color) => <line x1="50" y1="50" x2="50" y2={50 - len} stroke={color} strokeWidth={w} strokeLinecap="round" transform={`rotate(${deg} 50 50)`} />
+  const p2 = (n) => String(n).padStart(2, '0')
+  const hh = p2(t.getHours()), mm = p2(t.getMinutes()), ss = p2(t.getSeconds())
+  const lcd = 'relative leading-none'
+  const ghost = 'absolute inset-0 text-[#1F2A14]/[0.08]'
   return (
-    <div className="flex flex-col items-center" role="img" aria-label={`საათი ${nowHM()}`}>
-      <svg width={size} height={size} viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="48" fill="none" stroke="#E8E8E8" strokeWidth="1" />
-        {Array.from({ length: 12 }, (_, i) => (
-          <line key={i} x1="50" y1={i % 3 ? 5.5 : 4.5} x2="50" y2={i % 3 ? 8 : 10} stroke={i % 3 ? '#BDBDBD' : '#111'} strokeWidth={i % 3 ? 1 : 1.6} strokeLinecap="round" transform={`rotate(${i * 30} 50 50)`} />
-        ))}
-        {hand(h * 30, 24, 3, '#111')}
-        {hand(m * 6, 35, 2, '#111')}
-        {hand(s * 6, 40, 0.8, '#DC2626')}
-        <circle cx="50" cy="50" r="2.4" fill="#111" />
-        <circle cx="50" cy="50" r="1" fill="#DC2626" />
-      </svg>
-      <div className="mt-2 text-[12px] tabular-nums tracking-[0.06em] text-mute">{String(t.getHours()).padStart(2, '0')}:{String(t.getMinutes()).padStart(2, '0')}:{String(s).padStart(2, '0')}</div>
+    <div className="mx-auto w-[196px] rounded-[18px] bg-[#1C1C1C] p-2.5 pt-2 shadow-[inset_0_1px_0_rgba(255,255,255,.08)]" role="img" aria-label={`საათი ${hh}:${mm}:${ss}`}>
+      <div className="flex items-center justify-between px-1 pb-1.5">
+        <span className="font-logo text-[11px] text-white/85">ISync.</span>
+        <span className="text-[7px] font-semibold uppercase tracking-[0.18em] text-[#C9A227]">Tasks · Alarm</span>
+      </div>
+      <div className="rounded-[10px] bg-gradient-to-b from-[#C5CDB3] to-[#B3BC9E] px-2.5 pb-2 pt-1.5 text-[#1F2A14] shadow-[inset_0_2px_4px_rgba(0,0,0,.25)]">
+        <div className="flex items-center justify-between text-[11px]">
+          <span className={`${lcd} font-seg14`}><span className={ghost}>~~</span>{DAYS_EN[t.getDay()]}</span>
+          <span className={`${lcd} font-seg7`}><span className={ghost}>88</span>{String(t.getDate()).padStart(2, '!')}</span>
+        </div>
+        <div className="mt-1.5 flex items-end justify-between">
+          <span className={`${lcd} font-seg7 text-[34px]`}><span className={ghost}>88:88</span>{hh}<span className={t.getSeconds() % 2 ? 'opacity-25' : ''}>:</span>{mm}</span>
+          <span className={`${lcd} font-seg7 mb-[2px] text-[15px]`}><span className={ghost}>88</span>{ss}</span>
+        </div>
+      </div>
+      <div className="mt-1.5 flex justify-between px-1 text-[6.5px] font-semibold uppercase tracking-[0.14em] text-white/45"><span>Light</span><span>Mode</span></div>
     </div>
   )
 }
