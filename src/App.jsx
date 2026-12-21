@@ -60,7 +60,8 @@ function Intro({ onDone }) {
   return (
     <div onClick={finish} className={`fixed inset-0 z-[200] grid cursor-default place-items-center bg-black transition-opacity duration-[1200ms] ease-out ${phase === 'reveal' ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
       <span className={`transition-opacity duration-[1000ms] ease-in-out ${phase === 'in' ? 'opacity-100' : 'opacity-0'}`}>
-        <span className="font-logo block select-none text-[120px] leading-none text-white" style={{ animation: 'introLogo 2.8s cubic-bezier(.25,.1,.25,1) both' }}>ISync.</span>
+        <span className="font-logo block select-none text-center text-[120px] leading-none text-white" style={{ animation: 'introLogo 2.8s cubic-bezier(.25,.1,.25,1) both' }}>ISync.</span>
+        <span className="mt-6 block select-none text-center text-[22px] tracking-[0.02em] text-white/70" style={{ animation: 'introLogo 1.6s ease-out 1.6s both' }}>აბა, შენ იცი!</span>
       </span>
     </div>
   )
@@ -333,6 +334,7 @@ function Main({ meEmail, onSignOut }) {
         </div>
       </div>
 
+      <Buddy ctx={ctx} overdue={tasks.filter((t) => t.assignee === meEmail && isOverdue(t, now)).length} openCount={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status)).length} forceOpen={/[?&]buddy/.test(location.search)} />
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}
 
@@ -367,6 +369,81 @@ function DigitalWatch() {
         <span className={`${lcd} font-seg7 text-[34px]`}><span className={ghost}>88:88</span>{hh}<span className={t.getSeconds() % 2 ? 'opacity-20' : ''}>:</span>{mm}</span>
         <span className={`${lcd} font-seg7 mb-[2px] text-[15px]`}><span className={ghost}>88</span>{ss}</span>
       </div>
+    </div>
+  )
+}
+
+
+// ======================================================================
+// "ბიჯი" — ISync-ის სტილის პატარა ბოტი მარჯვენა ქვედა კუთხეში. დროდადრო ამოხტება და რამეს იკითხავს.
+const BUDDY_LINES = [
+  'როგორ მიდის, აბა, საქმე?',
+  'რას შვრები? რამე საინტერესო?',
+  'დახმარება ხომ არ გჭირდება?',
+  'თუ რამე გაგიჭირდა, ჰკითხე შენს მეგობრებს. გუნდი გვერდითაა.',
+  'პატარა შესვენება, წყალი და ისევ საქმეს!',
+  'ერთი დავალება დაასრულე და თავს უკეთ იგრძნობ.',
+  'დღეს რა არის მთავარი? ჯერ ის გააკეთე.',
+]
+const BUDDY_REPLIES = { good: ['ყოჩაღ! ასე გააგრძელე.', 'სუპერ! მე აქ ვარ, თუ დაგჭირდი.'], help: ['დაწერე კომენტარი დავალებაში, ან ჰკითხე კოლეგას. ერთად უფრო მარტივია!', 'გახსენი დავალება და დაწერე კომენტარი: დამვალებელი მაშინვე ნახავს.'] }
+
+function BuddyFace({ size = 56, blink }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 56 56" aria-hidden="true">
+      <circle cx="28" cy="28" r="27" fill="#111" />
+      <g className={blink ? 'buddy-blink' : ''} style={{ transformOrigin: '28px 26px' }}>
+        <rect x="17" y="20" width="6" height="11" rx="3" fill="#fff" />
+        <rect x="33" y="20" width="6" height="11" rx="3" fill="#fff" />
+      </g>
+      <circle cx="38.5" cy="40" r="3" fill="#fff" />
+    </svg>
+  )
+}
+
+function Buddy({ ctx, overdue, openCount, forceOpen }) {
+  const [msg, setMsg] = useState(forceOpen ? (overdue ? `${overdue} ვადაგასული დავალება გელოდება. ერთად მოვაგვაროთ?` : BUDDY_LINES[0]) : null)
+  const [reply, setReply] = useState(null)
+  const [hop, setHop] = useState(false)
+  const name = ctx.nameOf(ctx.meEmail).split(' ')[0]
+  const pick = useCallback(() => {
+    const pool = [...BUDDY_LINES]
+    if (overdue) pool.push(`${overdue} ვადაგასული დავალება გელოდება. ერთად მოვაგვაროთ?`)
+    if (!openCount) pool.push('ყველაფერი გაკეთებულია! ყავის დროა.')
+    const h = new Date().getHours()
+    if (h < 11) pool.push(`დილა მშვიდობის, ${name}! დღეს რას დავამარცხებთ?`)
+    if (h >= 18) pool.push('დღეს კარგად იმუშავე. ხვალისთვის რამე დარჩა?')
+    return pool[Math.floor(Math.random() * pool.length)]
+  }, [overdue, openCount, name])
+  const pop = useCallback(() => { setReply(null); setMsg(pick()); setHop(true); setTimeout(() => setHop(false), 700) }, [pick])
+  useEffect(() => {
+    if (forceOpen) return
+    let t
+    const next = () => { t = setTimeout(() => { if (document.visibilityState === 'visible' && LS.get('buddy-on', true)) pop(); next() }, (20 + Math.random() * 25) * 60000) }
+    const first = setTimeout(pop, 90000)
+    next()
+    return () => { clearTimeout(t); clearTimeout(first) }
+  }, [pop, forceOpen])
+  useEffect(() => { if (!msg || forceOpen) return; const t = setTimeout(() => setMsg(null), 25000); return () => clearTimeout(t) }, [msg, reply, forceOpen])
+  const answer = (k) => { const l = BUDDY_REPLIES[k]; setReply(l[Math.floor(Math.random() * l.length)]) }
+  return (
+    <div className="fixed bottom-6 right-6 z-[80] flex flex-col items-end gap-3">
+      {msg && (
+        <div className="relative w-[300px] animate-fadeUp rounded-2xl rounded-br-md border border-line bg-white p-4 shadow-pop" role="status">
+          <button onClick={() => setMsg(null)} aria-label="დახურვა" className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={14} /></button>
+          <div className="font-logo text-[13px] text-ink">ISync.<span className="ml-1 font-sans text-[11px] text-mute">ბოტი</span></div>
+          <p className="mt-1.5 pr-4 text-[15px] leading-snug text-ink">{reply || msg}</p>
+          {!reply && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <button onClick={() => answer('good')} className="btn h-8 px-3 text-[12px]">კარგად!</button>
+              <button onClick={() => answer('help')} className="btn h-8 px-3 text-[12px]">დახმარება მინდა</button>
+            </div>
+          )}
+        </div>
+      )}
+      <button onClick={() => (msg ? setMsg(null) : pop())} aria-label="ISync ბოტი" title="ISync ბოტი"
+        className={`rounded-full shadow-pop transition-transform duration-200 hover:-translate-y-0.5 ${hop ? 'buddy-hop' : ''}`}>
+        <BuddyFace blink />
+      </button>
     </div>
   )
 }

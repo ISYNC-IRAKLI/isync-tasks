@@ -42,3 +42,8 @@ input[type="time"]::-webkit-calendar-picker-indicator, input[type="date"]::-webk
 .font-seg14 { font-family: 'DSEG14', monospace; }
 
 @keyframes introLogo { 0% { opacity: 0; filter: blur(8px); } 100% { opacity: 1; filter: blur(0); } }
+
+@keyframes buddyBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+.buddy-blink { animation: buddyBlink 4.5s infinite; }
+@keyframes buddyHop { 0%, 100% { transform: translateY(0); } 30% { transform: translateY(-14px); } 55% { transform: translateY(0); } 75% { transform: translateY(-5px); } }
+.buddy-hop { animation: buddyHop .7s ease-out; }
