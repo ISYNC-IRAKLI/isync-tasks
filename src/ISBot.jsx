@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import ISBot3D from './ISBot3D.jsx'
 
 // ======================================================================
 // ISBot: ISync-ის პატარა რობოტი. ეკრანზე თვალებით გამოხატავს ემოციებს,
@@ -179,6 +180,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const [face, setFace] = useState(-1) // -1 მარცხნივ, 1 მარჯვნივ
   const [act, setAct] = useState(demo?.act || '') // walk | run | jump | shake
   const [sit, setSit] = useState(!!demo?.sit)
+  const [no3d, setNo3d] = useState(false)
   const [speed, setSpeed] = useState(0)
   const busy = useRef(false), timers = useRef([]), pokes = useRef(0), lastActive = useRef(Date.now())
   const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
@@ -308,10 +310,9 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
         </div>
       )}
       <button onClick={onPoke} aria-label="ISBot" title="ISBot" className="pointer-events-auto block cursor-pointer focus:outline-none">
-        <div style={{ transform: `rotate(${act === 'walk' || act === 'run' ? face * (act === 'run' ? 8 : 4) : 0}deg)`, transition: 'transform .2s' }}>
-          <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : act === 'run' ? 'isbot-run' : act === 'walk' ? 'isbot-walk' : mood === 'sleep' || sit ? 'isbot-breathe' : 'isbot-idle'}>
-            <ISBotFigure mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} />
-          </div>
+        <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : ''}>
+          {no3d ? <ISBotFigure mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} />
+            : <ISBot3D mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} running={act === 'run'} facing={face} onFail={() => setNo3d(true)} />}
         </div>
       </button>
     </div>
@@ -322,14 +323,14 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
 const GALLERY = [
   ['neutral', 'ჩვეულებრივი'], ['happy', 'გახარებული'], ['thinking', 'ფიქრობს'], ['excited', 'აღფრთოვანებული'],
   ['working', 'მუშაობს'], ['sleep', 'სძინავს'], ['angry', 'გაბრაზებული'], ['sad', 'დაღონებული'],
-  ['tired', 'დაიღალა და ჩამოჯდა', true], ['excited', 'გარბის', false, true],
+  ['tired', 'დაიღალა და ჩამოჯდა', true], ['excited', 'გარბის მარცხნივ', false, true, -1], ['happy', 'მიდის მარჯვნივ', false, true, 1, true],
 ]
 export function ISBotGallery() {
   return (
-    <div className="grid grid-cols-5 items-start gap-6 bg-[#F4F4F4] p-10">
-      {GALLERY.map(([m, l, sitting, moving]) => (
+    <div className="grid grid-cols-4 items-start gap-5 bg-[#F4F4F4] p-10">
+      {GALLERY.map(([m, l, sitting, moving, facing = 0, walk]) => (
         <div key={l} className="flex flex-col items-center gap-3 rounded-3xl bg-white p-6">
-          <ISBotFigure mood={m} size={130} sitting={sitting} moving={moving} />
+          <ISBot3D mood={m} size={150} sitting={sitting} moving={moving} running={moving && !walk} facing={facing} />
           <div className="text-[14px] text-sub">{l}</div>
         </div>
       ))}
