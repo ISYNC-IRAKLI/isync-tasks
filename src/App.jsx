@@ -5,6 +5,7 @@ import {
   Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw, GripVertical,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
+import { MiroForm, TaskMiro, miroUrl } from './Miro.jsx'
 import Knowledge from './Knowledge.jsx'
 import ISBot, { botSay, ISBotGallery } from './ISBot.jsx'
 const botDemo = () => { const m = /[?&]bot=(\w+)/.exec(location.search); return isDemo && m ? { mood: m[1], msg: null } : null }
@@ -308,7 +309,8 @@ function Main({ meEmail, onSignOut }) {
     ...(isAdmin ? [{ id: 'team', label: 'გუნდი', icon: Users }] : []),
   ]
   const listFor = view === 'mine' ? mine : view === 'received' ? received : view === 'given' ? given : tasks
-  const ctx = { meEmail, isAdmin, nameOf, byEmail, profiles: activeProfiles, types, projects, now }
+  const boards = Object.fromEntries(data.lists.filter((l) => l.kind === 'project' && l.url).map((l) => [l.name, l.url]))
+  const ctx = { meEmail, isAdmin, nameOf, byEmail, profiles: activeProfiles, types, projects, boards, now }
 
   return (
     <div className="flex h-full">
@@ -831,6 +833,7 @@ function DetailPanel({ task: t, ctx, tick, onClose, onUpdate, onRemove, toast })
         <div className="flex items-center gap-2 text-[13px] text-sub">
           <Avatar name={ctx.nameOf(t.created_by)} size={22} /> {ctx.nameOf(t.created_by)} <ArrowRight size={13} className="text-mute" /> <Avatar name={ctx.nameOf(t.assignee)} size={22} /> {ctx.nameOf(t.assignee)}
         </div>
+        {!pending && <TaskMiro key={t.id} task={t} board={ctx.boards[t.project]} canEdit={canStatus} onUpdate={onUpdate} />}
         {overdue && <div role="alert" className="mt-4 flex items-center gap-2 rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-danger"><AlertTriangle size={14} />ვადა გავიდა</div>}
 
         {canStatus && t.status !== 'done' && !pending && (
@@ -972,6 +975,9 @@ function TeamView({ ctx, profiles, lists, reload, toast, tasks, selectedId, onSe
 
 function ListEditor({ title, kind, items, reload, toast }) {
   const [v, setV] = useState('')
+  const [linking, setLinking] = useState(null) // პროექტი, რომლის დაფის ბმულიც იწერება
+  const boards = kind === 'project'
+  const saveUrl = async (url) => { try { await api.setListUrl(kind, linking, url); setLinking(null); toast(url ? 'დაფა მიებულია' : 'ბმული მოიხსნა'); reload() } catch (e) { toast(niceError(e), 'alert') } }
   const add = async (e) => { e.preventDefault(); const name = v.trim(); if (!name) return; setV(''); try { await api.addListItem(kind, name, items.length + 1); reload() } catch (e2) { toast(niceError(e2), 'alert') } }
   const del = async (name) => { try { await api.removeListItem(kind, name); reload() } catch (e) { toast(niceError(e), 'alert') } }
   return (
@@ -980,10 +986,13 @@ function ListEditor({ title, kind, items, reload, toast }) {
       <div className="flex flex-wrap gap-2">
         {items.map((i) => (
           <span key={i.name} className="group inline-flex items-center gap-1.5 rounded-full border border-line py-1 pl-3 pr-1.5 text-[13px]">
-            {i.name}<button onClick={() => del(i.name)} className="grid h-5 w-5 place-items-center rounded-full text-mute hover:bg-soft hover:text-[#e5484d]"><X size={12} /></button>
+            {i.name}
+            {boards && <button onClick={() => setLinking(linking === i.name ? null : i.name)} aria-label={`${i.name}: Miro-ს დაფის ბმული`} title={i.url ? 'Miro-ს დაფა მიებულია' : 'მიაბი Miro-ს დაფა'} className={`rounded-full px-1.5 text-[11px] ${miroUrl(i.url) ? 'bg-ink text-white' : 'border border-line text-mute hover:text-ink'}`}>Miro</button>}
+            <button onClick={() => del(i.name)} className="grid h-5 w-5 place-items-center rounded-full text-mute hover:bg-soft hover:text-[#e5484d]"><X size={12} /></button>
           </span>
         ))}
       </div>
+      {linking && <div className="mt-3"><div className="text-[12px] text-mute">{linking}: Miro-ს დაფა</div><MiroForm key={linking} label={`${linking}: Miro-ს დაფის ბმული`} value={items.find((i) => i.name === linking)?.url} onSave={saveUrl} onCancel={() => setLinking(null)} /></div>}
       <form onSubmit={add} className="mt-3 flex items-center gap-2 border-b border-line py-1 focus-within:border-ink">
         <Plus size={14} className="text-mute" /><input value={v} onChange={(e) => setV(e.target.value)} placeholder="დამატება" className="flex-1 bg-transparent text-[13px]" />
       </form>
