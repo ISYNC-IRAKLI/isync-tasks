@@ -58,9 +58,13 @@ function supabaseApi() {
     async hasAccount(email) { return must(await sb.rpc('has_account', { target_email: email })) },
     async addListItem(kind, name, sort) { must(await sb.from('lists').insert({ kind, name, sort })) },
     async removeListItem(kind, name) { must(await sb.from('lists').delete().eq('kind', kind).eq('name', name)) },
+    async knowledge() { return must(await sb.from('bot_knowledge').select('*')) },
+    async addKnowledge(row) { must(await sb.from('bot_knowledge').insert(row)) },
+    async updateKnowledge(id, patch) { must(await sb.from('bot_knowledge').update(patch).eq('id', id).select('id').single()) },
+    async deleteKnowledge(id) { must(await sb.from('bot_knowledge').delete().eq('id', id)) },
     async chat(messages) {
       const { data, error } = await sb.functions.invoke('isbot-chat', { body: { messages } })
-      if (!error) return { reply: data.reply, drafts: data.drafts || [], sources: data.sources || [] }
+      if (!error) return { reply: data.reply, drafts: data.drafts || [], sources: data.sources || [], base: data.base || null }
       const said = await error.context?.json?.().catch(() => null)
       throw new Error(said?.error || 'ISBot ახლა ვერ პასუხობს. სცადე ცოტა ხანში.')
     },
@@ -150,6 +154,10 @@ function demoApi() {
     async hasAccount(email) { return wait(email !== 'sopo@demo.ge') },
     async addListItem(kind, name, sort) { db.lists.push({ kind, name, sort }); save(); return wait() },
     async removeListItem(kind, name) { db.lists = db.lists.filter((l) => !(l.kind === kind && l.name === name)); save(); return wait() },
+    async knowledge() { return wait([...(db.knowledge ||= [{ id: 'k1', question: 'ითვლება თუ არა აივანი კ1-ში?', answer: 'დემო პასუხი: აქ ბოტის ნაპოვნი განმარტება ეწერება.', sources: [{ url: 'https://matsne.gov.ge', title: 'მაცნე (დემო)' }], checked: false, expires: k(180), created_by: 'nika@demo.ge', created_at: iso(3) }])]) },
+    async addKnowledge(row) { db.knowledge.push({ id: 'k' + Date.now(), sources: [], expires: null, created_by: db.me, created_at: new Date().toISOString(), ...row }); save(); return wait() },
+    async updateKnowledge(id, patch) { Object.assign(db.knowledge.find((x) => x.id === id), patch); save(); return wait() },
+    async deleteKnowledge(id) { db.knowledge = db.knowledge.filter((x) => x.id !== id); save(); return wait() },
     async chat(messages) {
       const asked = messages[messages.length - 1].content
       if (/დაამატე|შექმენი|ჩანიშნე|დაავალე/.test(asked)) {

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Check, Maximize2, Minimize2, X } from 'lucide-react'
 import { api, niceError } from './api.js'
-import { relDue, hm } from './lib.js'
+import { relDue, hm, fmtDay } from './lib.js'
 
 const MAX_LEN = 2000
 const FATE = { new: 'ჯერ არ შექმნილა', saving: 'იქმნება', done: 'შეიქმნა', dropped: 'მომხმარებელმა უარყო' }
@@ -16,7 +16,8 @@ const cardText = (d, nameOf) => (d.id
   : `[ბარათი: „${d.title}“, ${nameOf(d.assignee)}, ${d.project || 'პროექტის გარეშე'}, ${d.due || 'ვადის გარეშე'}${d.due_time ? ' ' + d.due_time : ''}. ${FATE[d.state]}]`)
 
 // ქართულ დომენს ბრაუზერი „xn--…“ სახით აბრუნებს, ამიტომ იქ მხოლოდ სათაური იწერება
-const sourceLabel = ({ url, title }) => { const host = new URL(url).hostname.replace(/^www\./, ''); return host.includes('xn--') ? title : `${host}: ${title}` }
+export const webSources = (v) => (Array.isArray(v) ? v : []).filter((s) => /^https?:\/\//.test(s?.url || ''))
+export const sourceLabel = ({ url, title }) => { const host = new URL(url).hostname.replace(/^www\./, ''); return host.includes('xn--') ? title : `${host}: ${title}` }
 
 // ბოტმა რომ იცოდეს, რა შესთავაზა და რა გახდა, ბარათები ისტორიაში ტექსტად მიჰყვება
 const forBot = (nameOf) => ({ role, content, drafts = [] }) => ({
@@ -65,8 +66,8 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
     const next = [...messages, { role: 'user', content: body }]
     setMessages(next); setText(''); setError(null); setBusy(true); onMood('thinking')
     try {
-      const { reply, drafts, sources = [] } = await api.chat(next.map(forBot(nameOf)))
-      setMessages((now) => [...now, { role: 'assistant', content: reply, sources, drafts: drafts.map((d) => ({ ...d, state: 'new' })) }]); onMood('happy')
+      const { reply, drafts, sources = [], base } = await api.chat(next.map(forBot(nameOf)))
+      setMessages((now) => [...now, { role: 'assistant', content: reply, sources: webSources(sources), base, drafts: drafts.map((d) => ({ ...d, state: 'new' })) }]); onMood('happy')
     } catch (e) {
       // უპასუხოდ დარჩენილი კითხვა ველში ბრუნდება, რომ ხელახლა აკრეფა არ დასჭირდეს
       setMessages((now) => now.slice(0, -1)); onMood('sad')
@@ -111,6 +112,7 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
         {messages.map((m, i) => (
           <div key={i} className="space-y-2">
             <div className={`w-fit max-w-[88%] select-text whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.role === 'user' ? 'ml-auto rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-soft'}`}>{m.content}</div>
+            {m.base && <p className="px-1 text-[12px] text-mute">ცოდნის ბაზიდან, {fmtDay(m.base.saved)} · {m.base.checked ? 'დადასტურებული' : <span className="text-[#a35a00]">ჯერ შეუმოწმებელი</span>}</p>}
             {m.sources?.length > 0 && (
               <div className="flex max-w-[88%] flex-col gap-0.5 px-1 text-[12px] text-mute">
                 {m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.title} className="truncate underline hover:text-ink">{sourceLabel(s)}</a>)}

@@ -5,6 +5,7 @@ import {
   Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw, GripVertical,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
+import Knowledge from './Knowledge.jsx'
 import ISBot, { botSay, ISBotGallery } from './ISBot.jsx'
 const botDemo = () => { const m = /[?&]bot=(\w+)/.exec(location.search); return isDemo && m ? { mood: m[1], msg: null } : null }
 import {
@@ -963,6 +964,7 @@ function TeamView({ ctx, profiles, lists, reload, toast, tasks, selectedId, onSe
         <ListEditor title="პროექტები" kind="project" items={lists.filter((l) => l.kind === 'project')} reload={reload} toast={toast} />
         <ListEditor title="დავალების ტიპები" kind="type" items={lists.filter((l) => l.kind === 'type')} reload={reload} toast={toast} />
       </div>
+      <Knowledge nameOf={ctx.nameOf} toast={toast} />
       {editing && <ProfileModal p={editing} ctx={ctx} hasAccount={accounts[editing.email]} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload() }} toast={toast} />}
     </div>
   )
