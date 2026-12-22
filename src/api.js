@@ -60,7 +60,7 @@ function supabaseApi() {
     async removeListItem(kind, name) { must(await sb.from('lists').delete().eq('kind', kind).eq('name', name)) },
     async chat(messages) {
       const { data, error } = await sb.functions.invoke('isbot-chat', { body: { messages } })
-      if (!error) return { reply: data.reply, drafts: data.drafts || [] }
+      if (!error) return { reply: data.reply, drafts: data.drafts || [], sources: data.sources || [] }
       const said = await error.context?.json?.().catch(() => null)
       throw new Error(said?.error || 'ISBot ახლა ვერ პასუხობს. სცადე ცოტა ხანში.')
     },
