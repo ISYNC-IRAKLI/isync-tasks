@@ -158,6 +158,12 @@ function demoApi() {
         const title = asked.split(':').pop().trim()
         return { reply: 'შეამოწმე და დააჭირე „შექმნას“. (დემო პასუხი, AI-ს გარეშე)', drafts: [{ title, details: '', assignee: who.email, project: db.lists.find((l) => l.kind === 'project' && asked.includes(l.name))?.name || '', type: '', due: asked.includes('ხვალ') ? k(1) : null, due_time: null, status: 'todo' }] }
       }
+      if (/დასრულებულად|გადაიტანე/.test(asked)) {
+        await new Promise((r) => setTimeout(r, 900))
+        const t = db.tasks.filter(visible).find((x) => x.status !== 'done' && x.title.split(' ').some((w) => w.length > 4 && asked.includes(w.slice(0, 6))))
+        if (!t) return { reply: 'ასეთი დავალება ვერ ვიპოვე. (დემო პასუხი, AI-ს გარეშე)', drafts: [] }
+        return { reply: 'შეამოწმე და დაადასტურე. (დემო პასუხი, AI-ს გარეშე)', drafts: [{ id: t.id, title: t.title, assignee: t.assignee, was: { due: t.due, due_time: t.due_time }, patch: asked.includes('გადაიტანე') ? { due: k(1), due_time: t.due_time } : { status: 'done' } }] }
+      }
       const mine = db.tasks.filter((t) => t.assignee === db.me && ['todo', 'urgent', 'progress', 'postponed'].includes(t.status))
       const line = (label, arr) => (arr.length ? `${label}:\n${arr.map((t) => '• ' + t.title).join('\n')}\n\n` : '')
       await new Promise((r) => setTimeout(r, 900))

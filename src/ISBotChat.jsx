@@ -8,24 +8,32 @@ const MAX_LEN = 2000
 const FATE = { new: 'ჯერ არ შექმნილა', saving: 'იქმნება', done: 'შეიქმნა', dropped: 'მომხმარებელმა უარყო' }
 const dueText = (t) => (t.due ? relDue(t.due) + (t.due_time ? ' ' + hm(t.due_time) : '') : 'ვადის გარეშე')
 
+// ბარათი ან ახალი დავალებაა, ან არსებულის ცვლილება (მაშინ id და patch აქვს)
+const isDone = (d) => d.patch?.status === 'done'
+const FATE_CHANGE = { new: 'ჯერ არ დადასტურებულა', saving: 'სრულდება', done: 'შესრულდა', dropped: 'მომხმარებელმა უარყო' }
+const cardText = (d, nameOf) => (d.id
+  ? `[ბარათი: „${d.title}“, ${isDone(d) ? 'დასრულებულად მონიშვნა' : `ვადის გადატანა: ${d.patch.due}${d.patch.due_time ? ' ' + d.patch.due_time : ''}`}. ${FATE_CHANGE[d.state]}]`
+  : `[ბარათი: „${d.title}“, ${nameOf(d.assignee)}, ${d.project || 'პროექტის გარეშე'}, ${d.due || 'ვადის გარეშე'}${d.due_time ? ' ' + d.due_time : ''}. ${FATE[d.state]}]`)
+
 // ბოტმა რომ იცოდეს, რა შესთავაზა და რა გახდა, ბარათები ისტორიაში ტექსტად მიჰყვება
 const forBot = (nameOf) => ({ role, content, drafts = [] }) => ({
-  role, content: [content, ...drafts.map((d) => `[ბარათი: „${d.title}“, ${nameOf(d.assignee)}, ${d.project || 'პროექტის გარეშე'}, ${d.due || 'ვადის გარეშე'}${d.due_time ? ' ' + d.due_time : ''}. ${FATE[d.state]}]`)].join('\n').slice(0, 8000),
+  role, content: [content, ...drafts.map((d) => cardText(d, nameOf))].join('\n').slice(0, 8000),
 })
 
 function DraftCard({ draft, nameOf, onCreate, onDrop }) {
-  const { state } = draft
-  const meta = [nameOf(draft.assignee), dueText(draft), draft.project, draft.type].filter(Boolean).join(' · ')
+  const { state } = draft, change = !!draft.id
+  const [verb, doing, finished] = !change ? ['შექმნა', 'იქმნება…', 'შეიქმნა'] : isDone(draft) ? ['დასრულება', 'ინახება…', 'დასრულდა'] : ['გადატანა', 'ინახება…', 'ვადა შეიცვალა']
+  const meta = change ? [nameOf(draft.assignee), isDone(draft) ? 'დასრულებულად მოინიშნება' : `${dueText(draft.was)} → ${dueText(draft.patch)}`].join(' · ') : [nameOf(draft.assignee), dueText(draft), draft.project, draft.type].filter(Boolean).join(' · ')
   return (
     <div className={`rounded-2xl border border-line p-3.5 ${state === 'dropped' ? 'opacity-50' : ''}`}>
       <p className="break-words text-[14px] font-medium leading-snug">{draft.title}</p>
       {draft.details && <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-snug text-sub">{draft.details}</p>}
       <p className="mt-1.5 text-[12px] text-mute">{draft.status === 'urgent' && <span className="font-medium text-danger">სასწრაფო · </span>}{meta}</p>
-      {state === 'done' ? <p role="status" className="mt-2.5 flex items-center gap-1.5 text-[13px] font-medium text-[#15803D]"><Check size={14} /> შეიქმნა</p>
+      {state === 'done' ? <p role="status" className="mt-2.5 flex items-center gap-1.5 text-[13px] font-medium text-[#15803D]"><Check size={14} /> {finished}</p>
         : state === 'dropped' ? <p className="mt-2.5 text-[13px] text-mute">გაუქმდა</p>
         : (
           <div className="mt-3 flex gap-1.5">
-            <button disabled={state === 'saving'} onClick={onCreate} className="btn-primary">{state === 'saving' ? 'იქმნება…' : 'შექმნა'}</button>
+            <button disabled={state === 'saving'} onClick={onCreate} className="btn-primary">{state === 'saving' ? doing : verb}</button>
             <button disabled={state === 'saving'} onClick={onDrop} className="btn-ghost">არ მინდა</button>
           </div>
         )}
@@ -36,7 +44,7 @@ function DraftCard({ draft, nameOf, onCreate, onDrop }) {
 const STARTERS = ['დღეს რა მაქვს გასაკეთებელი?', 'რა მაქვს ვადაგასული?']
 
 // ყოველთვის ჩატვირთულია და მხოლოდ იმალება, რომ დახურვისას მიმოწერა და მოლოდინში მყოფი პასუხი არ დაიკარგოს
-export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCreate }) {
+export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCreate, onChange }) {
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
@@ -68,7 +76,7 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
     const key = `${mi}-${di}`
     if (state !== 'new' || creating.current.has(key)) return // სწრაფმა ორმაგმა დაჭერამ ორი დავალება არ უნდა შექმნას
     creating.current.add(key); setDraft(mi, di, 'saving')
-    const ok = await onCreate(task)
+    const ok = await (task.id ? onChange(task.id, task.patch) : onCreate(task))
     creating.current.delete(key)
     setDraft(mi, di, ok ? 'done' : 'new'); onMood(ok ? 'happy' : 'sad')
   }

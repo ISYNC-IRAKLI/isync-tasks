@@ -245,14 +245,15 @@ function Main({ meEmail, onSignOut }) {
   // ---------- mutations (optimistic) ----------
   const patchLocal = (id, patch) => setData((d) => { const tasks = d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)); tasksRef.current = tasks; return { ...d, tasks } })
   const update = async (id, patch) => {
-    const before = data.tasks.find((t) => t.id === id)
+    const before = tasksRef.current.find((t) => t.id === id)
+    if (!before) { toast('ეს დავალება აღარ არის', 'alert'); return false }
     const p = { ...patch }
     if (p.status) p.done_at = p.status === 'done' ? new Date().toISOString() : null
     patchLocal(id, p)
     if (p.status === 'done' && before?.status !== 'done') botSay('done', { allDone: !tasksRef.current.some((t) => t.id !== id && t.assignee === meEmail && OPEN(t.status)) })
     else if (p.status === 'progress' && before?.status !== 'progress') botSay('progress')
     else botSay('saving')
-    try { const row = await api.updateTask(id, patch); patchLocal(id, row) } catch (e) { patchLocal(id, before); toast(niceError(e), 'alert'); botSay('error') }
+    try { const row = await api.updateTask(id, patch); patchLocal(id, row); return true } catch (e) { patchLocal(id, before); toast(niceError(e), 'alert'); botSay('error') }
   }
   const create = async (t) => {
     const tmp = { id: 'tmp' + Date.now(), created_by: meEmail, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), comment_count: 0, details: '', note: '', ...t, _pending: true }
@@ -344,7 +345,7 @@ function Main({ meEmail, onSignOut }) {
         </div>
       </div>
 
-      <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} enabled={LS.get('buddy-on', true)} demo={botDemo()} me={meEmail} open={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status))}
+      <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} onChange={update} enabled={LS.get('buddy-on', true)} demo={botDemo()} me={meEmail} open={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status))}
         overdue={tasks.filter((t) => t.assignee === meEmail && isOverdue(t, now)).length} openCount={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status)).length} />
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}

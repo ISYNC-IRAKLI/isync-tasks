@@ -172,7 +172,7 @@ export function ISBotFigure({ mood = 'neutral', moving, sitting, size = BOT_W })
 }
 
 // ---------- ქცევა ----------
-export default function ISBot({ name, me, open = [], overdue, openCount, enabled = true, demo, nameOf, onCreate }) {
+export default function ISBot({ name, me, open = [], overdue, openCount, enabled = true, demo, nameOf, onCreate, onChange }) {
   const [mood, setMood] = useState(demo?.mood || 'neutral')
   const [msg, setMsg] = useState(demo?.msg ?? null)
   const [ask, setAsk] = useState(!!demo?.ask)
@@ -326,7 +326,7 @@ export default function ISBot({ name, me, open = [], overdue, openCount, enabled
   if (!enabled) return null
   const onRight = x > window.innerWidth / 2
   return (<>
-    {!demo && <ISBotChat open={chat} brief={brief} nameOf={nameOf} onCreate={onCreate} onMood={(m) => chatOpen.current && setMood(m)} onClose={closeChat} />}
+    {!demo && <ISBotChat open={chat} brief={brief} nameOf={nameOf} onCreate={onCreate} onChange={onChange} onMood={(m) => chatOpen.current && setMood(m)} onClose={closeChat} />}
     <div ref={wrap} className="pointer-events-none fixed bottom-3 left-0 z-[80]" style={{ width: BOT_W, transform: `translate3d(${pos.current}px,0,0)`, willChange: 'transform' }}>
       {msg && (
         <div className={`pointer-events-auto absolute bottom-full mb-2 w-[270px] animate-fadeUp rounded-2xl border border-line bg-white px-4 py-3 shadow-pop ${onRight ? 'right-0 rounded-br-md' : 'left-0 rounded-bl-md'}`} role="status">
