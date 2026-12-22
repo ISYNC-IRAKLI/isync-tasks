@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw, GripVertical,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
 import ISBot, { botSay, ISBotGallery } from './ISBot.jsx'
@@ -523,12 +523,81 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate, 
     return sortTasks(l)
   }, [tasks, tab, project, person, query, view])
 
+  // ხელით დალაგება: თითოეული მომხმარებლის რიგი ინახება ამ კომპიუტერზე (ჯგუფის შიგნით)
+  const orderKey = `order:${ctx.meEmail}`
+  const [order, setOrder] = useState(() => LS.get(orderKey, []))
+  const saveOrder = (o) => { setOrder(o); LS.set(orderKey, o.slice(0, 2000)) }
   const groups = useMemo(() => {
     if (tab === 'closed') return filtered.length ? [['closed', 'დასრულებული', filtered]] : []
+    const pos = new Map(order.map((id, i) => [id, i]))
     const g = {}
     filtered.forEach((t) => { const b = bucketOf(t, today); (g[b] = g[b] || []).push(t) })
+    for (const b in g) g[b].sort((x, y) => (pos.get(x.id) ?? 1e9) - (pos.get(y.id) ?? 1e9))
     return BUCKETS.filter(([b]) => g[b]?.length).map(([b, label]) => [b, label, g[b]])
-  }, [filtered, today, tab])
+  }, [filtered, today, tab, order])
+  const moveInBucket = (ids, from, to) => {
+    if (to < 0 || to >= ids.length || from === to) return
+    const next = [...ids]; const [m] = next.splice(from, 1); next.splice(to, 0, m)
+    const set = new Set(next); saveOrder([...next, ...order.filter((id) => !set.has(id))])
+  }
+
+  // გადათრევა: მწკრივი მაუსს მიჰყვება, დანარჩენები რბილად იწევენ
+  const listRef = useRef(null), drag = useRef(null), lastTops = useRef(new Map())
+  const [dragId, setDragId] = useState(null)
+  const startDrag = (e, t, bucket, ids) => {
+    if (e.button !== 0) return
+    e.preventDefault(); e.stopPropagation()
+    const row = e.currentTarget.closest('[data-row]')
+    drag.current = { id: t.id, bucket, ids, grab: e.clientY - row.getBoundingClientRect().top, y: e.clientY }
+    setDragId(t.id)
+    const move = (ev) => {
+      const d = drag.current; if (!d) return
+      d.y = ev.clientY
+      const sec = listRef.current?.querySelector(`[data-bucket="${d.bucket}"]`); if (!sec) return
+      const rows = [...sec.querySelectorAll('[data-row]')]
+      const me = rows.find((r) => r.dataset.row === d.id)
+      const others = rows.filter((r) => r !== me)
+      const top = ev.clientY - d.grab, center = top + me.offsetHeight / 2
+      const base = sec.getBoundingClientRect().top
+      let idx = others.findIndex((r) => center < base + r.offsetTop + r.offsetHeight / 2)
+      if (idx === -1) idx = others.length
+      const cur = d.ids.indexOf(d.id)
+      if (idx !== cur) { moveInBucket(d.ids, cur, idx); const n = [...d.ids]; n.splice(cur, 1); n.splice(idx, 0, d.id); d.ids = n }
+      follow()
+    }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      const d = drag.current; drag.current = null
+      const el = listRef.current?.querySelector(`[data-row="${d?.id}"]`)
+      if (el) { el.style.transition = 'transform .22s cubic-bezier(.2,.8,.2,1)'; el.style.transform = '' }
+      setTimeout(() => setDragId(null), 220)
+    }
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+  const follow = () => {
+    const d = drag.current; if (!d) return
+    const el = listRef.current?.querySelector(`[data-row="${d.id}"]`); if (!el) return
+    el.style.transition = 'none'
+    el.style.transform = `translate3d(0,${d.y - d.grab - (el.parentElement.getBoundingClientRect().top + el.offsetTop)}px,0)`
+  }
+  // FLIP: სხვა მწკრივები ახალ ადგილზე რბილად გადადიან
+  useLayoutEffect(() => {
+    const root = listRef.current; if (!root) return
+    const now = new Map()
+    root.querySelectorAll('[data-row]').forEach((el) => {
+      const top = el.offsetTop + el.parentElement.offsetTop
+      now.set(el.dataset.row, top)
+      const prev = lastTops.current.get(el.dataset.row)
+      if (drag.current?.id === el.dataset.row) return
+      if (prev !== undefined && prev !== top) {
+        el.style.transition = 'none'; el.style.transform = `translate3d(0,${prev - top}px,0)`
+        requestAnimationFrame(() => { el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)'; el.style.transform = '' })
+      }
+    })
+    lastTops.current = now
+    follow()
+  })
+  let num = 0
 
   const open = tasks.filter((t) => OPEN(t.status))
   const overdue = open.filter((t) => isOverdue(t, ctx.now)).length
@@ -583,12 +652,21 @@ function TaskList({ view, tasks, ctx, selectedId, onSelect, onCreate, onUpdate, 
         </div>
       </div>
 
-      {groups.map(([b, label, list]) => (
-        <section key={b} className="mt-7">
-          <h2 className={`mb-1 text-[12px] font-medium uppercase tracking-[0.04em] ${b === 'overdue' ? 'text-danger' : 'text-mute'}`}>{label} <span className="tabular-nums">· {list.length}</span></h2>
-          <ul>{list.map((t, i) => <TaskRow key={t.id} t={t} i={i} ctx={ctx} view={view} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onUpdate={onUpdate} />)}</ul>
-        </section>
-      ))}
+      <div ref={listRef}>
+      {groups.map(([b, label, list]) => {
+        const ids = list.map((t) => t.id), sortable = tab === 'open'
+        return (
+          <section key={b} className="mt-7">
+            <h2 className={`mb-1 text-[12px] font-medium uppercase tracking-[0.04em] ${b === 'overdue' ? 'text-danger' : 'text-mute'}`}>{label} <span className="tabular-nums">· {list.length}</span></h2>
+            <ul data-bucket={b} className="relative">{list.map((t, i) => (
+              <TaskRow key={t.id} t={t} i={i} n={sortable ? ++num : null} ctx={ctx} view={view} selected={selectedId === t.id} onSelect={() => onSelect(t.id)} onUpdate={onUpdate}
+                dragging={dragId === t.id} onGrip={sortable && list.length > 1 ? (e) => startDrag(e, t, b, ids) : null}
+                onMove={sortable ? (dir) => moveInBucket(ids, i, i + dir) : null} />
+            ))}</ul>
+          </section>
+        )
+      })}
+      </div>
 
       {groups.length === 0 && (
         <div className="animate-fadeUp py-20 text-center">
@@ -660,7 +738,7 @@ function QuickAdd({ ctx, view, onCreate, defaultAssignee }) {
 }
 
 // ----------------------------------------------------------------------
-function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
+function TaskRow({ t, i, n, ctx, view, selected, onSelect, onUpdate, dragging, onGrip, onMove }) {
   const overdue = isOverdue(t, ctx.now)
   const closed = !OPEN(t.status)
   const canStatus = ctx.isAdmin || t.assignee === ctx.meEmail || t.created_by === ctx.meEmail
@@ -670,8 +748,17 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
   const dueText = !t.due ? null : overdue ? `ვადა გავიდა · ${relDue(t.due)}${t.due_time ? ' ' + hm(t.due_time) : ''}` : soon ? `${mins} წთ დარჩა` : `${relDue(t.due)}${t.due_time ? ', ' + hm(t.due_time) : ''}`
   const special = t.status !== 'todo' && t.status !== 'done' && t.status !== 'urgent'
   return (
-    <li onClick={onSelect} onKeyDown={(e) => e.key === 'Enter' && onSelect()} tabIndex={0} style={{ animationDelay: `${Math.min(i, 10) * 15}ms` }}
-      className={`group flex animate-fadeUp cursor-pointer items-center gap-3.5 rounded-xl px-3 py-3 transition-colors duration-150 ${selected ? 'bg-soft' : 'hover:bg-[#FAFAFA]'} ${t._pending ? 'opacity-60' : ''}`}>
+    <li data-row={t.id} className={`relative ${dragging ? 'z-10' : ''}`}>
+    <div onClick={onSelect} tabIndex={0} style={{ animationDelay: `${Math.min(i, 10) * 15}ms` }}
+      onKeyDown={(e) => { if (e.key === 'Enter') onSelect(); else if (onMove && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); onMove(e.key === 'ArrowUp' ? -1 : 1); const el = e.currentTarget; setTimeout(() => el.focus(), 0) } }}
+      className={`group flex animate-fadeUp cursor-pointer items-center gap-3 rounded-xl px-2 py-3 transition-[background-color,box-shadow] duration-150 ${dragging ? 'bg-white shadow-pop ring-1 ring-line' : selected ? 'bg-soft' : 'hover:bg-[#FAFAFA]'} ${t._pending ? 'opacity-60' : ''}`}>
+      {n != null && (
+        <span onPointerDown={onGrip || undefined} onClick={(e) => onGrip && e.stopPropagation()} title={onGrip ? 'გადაათრიე ადგილის შესაცვლელად (ან Alt + ↑/↓)' : undefined}
+          className={`relative grid h-7 w-6 shrink-0 place-items-center text-[13px] tabular-nums text-mute ${onGrip ? 'cursor-grab touch-none active:cursor-grabbing' : ''}`}>
+          <span className={onGrip ? `transition-opacity ${dragging ? 'opacity-0' : 'group-hover:opacity-0'}` : ''}>{n}</span>
+          {onGrip && <GripVertical size={16} className={`absolute text-ink transition-opacity ${dragging ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`} />}
+        </span>
+      )}
       <button disabled={!canStatus || t._pending} aria-label={`სტატუსი: ${STATUSES[t.status].label}. შემდეგი: ${STATUSES[NEXT[t.status]].label}`} title={`შემდეგი: ${STATUSES[NEXT[t.status]].label}`}
         onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: NEXT[t.status] }) }} className="group/st grid h-7 w-7 shrink-0 place-items-center rounded-full transition-transform active:scale-90">
         <StatusIcon status={t.status} />
@@ -696,6 +783,7 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
           : <button onClick={(e) => { e.stopPropagation(); onUpdate(t.id, { status: 'done' }) }} title="შესრულებულია" aria-label="მონიშნე შესრულებულად"
               className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line text-mute transition-colors hover:border-ink hover:bg-ink hover:text-white"><Check size={15} strokeWidth={2.5} /></button>
       )}
+    </div>
     </li>
   )
 }
