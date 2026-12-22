@@ -93,7 +93,7 @@ const searchTool = {
   type: 'web_search_20250305' as const,
   name: 'web_search' as const,
   max_uses: 2,
-  user_location: { type: 'approximate' as const, city: 'Tbilisi', country: 'GE', timezone: 'Asia/Tbilisi' },
+  // user_location არ იწერება: Anthropic-ის ძებნა ქვეყნის კოდს GE არ იღებს (400)
 }
 
 type Turn = { role: 'user' | 'assistant'; content: string }

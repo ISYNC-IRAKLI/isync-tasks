@@ -105,7 +105,7 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
             <div className={`w-fit max-w-[88%] select-text whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.role === 'user' ? 'ml-auto rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-soft'}`}>{m.content}</div>
             {m.sources?.length > 0 && (
               <div className="flex max-w-[88%] flex-col gap-0.5 px-1 text-[12px] text-mute">
-                {m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.title} className="truncate underline hover:text-ink">{new URL(s.url).hostname.replace(/^www\\./, '')}: {s.title}</a>)}
+                {m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.title} className="truncate underline hover:text-ink">{new URL(s.url).hostname.replace(/^www\./, '')}: {s.title}</a>)}
               </div>
             )}
             {m.drafts?.map((d, j) => <DraftCard key={j} draft={d} nameOf={nameOf} onCreate={() => createDraft(i, j)} onDrop={() => setDraft(i, j, 'dropped')} />)}
