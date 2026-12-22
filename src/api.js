@@ -60,7 +60,7 @@ function supabaseApi() {
     async removeListItem(kind, name) { must(await sb.from('lists').delete().eq('kind', kind).eq('name', name)) },
     async chat(messages) {
       const { data, error } = await sb.functions.invoke('isbot-chat', { body: { messages } })
-      if (!error) return data.reply
+      if (!error) return { reply: data.reply, drafts: data.drafts || [] }
       const said = await error.context?.json?.().catch(() => null)
       throw new Error(said?.error || 'ISBot ახლა ვერ პასუხობს. სცადე ცოტა ხანში.')
     },
@@ -150,11 +150,18 @@ function demoApi() {
     async hasAccount(email) { return wait(email !== 'sopo@demo.ge') },
     async addListItem(kind, name, sort) { db.lists.push({ kind, name, sort }); save(); return wait() },
     async removeListItem(kind, name) { db.lists = db.lists.filter((l) => !(l.kind === kind && l.name === name)); save(); return wait() },
-    async chat() {
+    async chat(messages) {
+      const asked = messages[messages.length - 1].content
+      if (/დაამატე|შექმენი|ჩანიშნე|დაავალე/.test(asked)) {
+        await new Promise((r) => setTimeout(r, 900))
+        const who = db.profiles.find((p) => p.email !== db.me && asked.includes(p.name.split(' ')[0].slice(0, -1))) || me()
+        const title = asked.split(':').pop().trim()
+        return { reply: 'შეამოწმე და დააჭირე „შექმნას“. (დემო პასუხი, AI-ს გარეშე)', drafts: [{ title, details: '', assignee: who.email, project: db.lists.find((l) => l.kind === 'project' && asked.includes(l.name))?.name || '', type: '', due: asked.includes('ხვალ') ? k(1) : null, due_time: null, status: 'todo' }] }
+      }
       const mine = db.tasks.filter((t) => t.assignee === db.me && ['todo', 'urgent', 'progress', 'postponed'].includes(t.status))
       const line = (label, arr) => (arr.length ? `${label}:\n${arr.map((t) => '• ' + t.title).join('\n')}\n\n` : '')
       await new Promise((r) => setTimeout(r, 900))
-      return (line('ვადაგასული', mine.filter((t) => t.due && t.due < k(0))) + line('დღეს', mine.filter((t) => t.due === k(0))) + '(დემო პასუხი, AI-ს გარეშე)')
+      return { drafts: [], reply: line('ვადაგასული', mine.filter((t) => t.due && t.due < k(0))) + line('დღეს', mine.filter((t) => t.due === k(0))) + '(დემო პასუხი, AI-ს გარეშე)' }
     },
     subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb) },
   }

@@ -1,18 +1,47 @@
 // ISBot-თან მიმოწერა. ისტორია მხოლოდ მეხსიერებაშია: აპის დახურვისას იშლება.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, X } from 'lucide-react'
+import { ArrowUp, Check, X } from 'lucide-react'
 import { api, niceError } from './api.js'
+import { relDue, hm } from './lib.js'
 
 const MAX_LEN = 2000
-const STARTERS = ['დღეს რა მაქვს გასაკეთებელი?', 'რა მაქვს ვადაგასული?', 'რით დავიწყო?']
+const FATE = { new: 'ჯერ არ შექმნილა', saving: 'იქმნება', done: 'შეიქმნა', dropped: 'მომხმარებელმა უარყო' }
+const dueText = (t) => (t.due ? relDue(t.due) + (t.due_time ? ' ' + hm(t.due_time) : '') : 'ვადის გარეშე')
+
+// ბოტმა რომ იცოდეს, რა შესთავაზა და რა გახდა, ბარათები ისტორიაში ტექსტად მიჰყვება
+const forBot = (nameOf) => ({ role, content, drafts = [] }) => ({
+  role, content: [content, ...drafts.map((d) => `[ბარათი: „${d.title}“, ${nameOf(d.assignee)}, ${d.project || 'პროექტის გარეშე'}, ${d.due || 'ვადის გარეშე'}${d.due_time ? ' ' + d.due_time : ''}. ${FATE[d.state]}]`)].join('\n').slice(0, 8000),
+})
+
+function DraftCard({ draft, nameOf, onCreate, onDrop }) {
+  const { state } = draft
+  const meta = [nameOf(draft.assignee), dueText(draft), draft.project, draft.type].filter(Boolean).join(' · ')
+  return (
+    <div className={`rounded-2xl border border-line p-3.5 ${state === 'dropped' ? 'opacity-50' : ''}`}>
+      <p className="break-words text-[14px] font-medium leading-snug">{draft.title}</p>
+      {draft.details && <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-snug text-sub">{draft.details}</p>}
+      <p className="mt-1.5 text-[12px] text-mute">{draft.status === 'urgent' && <span className="font-medium text-danger">სასწრაფო · </span>}{meta}</p>
+      {state === 'done' ? <p role="status" className="mt-2.5 flex items-center gap-1.5 text-[13px] font-medium text-[#15803D]"><Check size={14} /> შეიქმნა</p>
+        : state === 'dropped' ? <p className="mt-2.5 text-[13px] text-mute">გაუქმდა</p>
+        : (
+          <div className="mt-3 flex gap-1.5">
+            <button disabled={state === 'saving'} onClick={onCreate} className="btn-primary">{state === 'saving' ? 'იქმნება…' : 'შექმნა'}</button>
+            <button disabled={state === 'saving'} onClick={onDrop} className="btn-ghost">არ მინდა</button>
+          </div>
+        )}
+    </div>
+  )
+}
+
+const STARTERS = ['დღეს რა მაქვს გასაკეთებელი?', 'რა მაქვს ვადაგასული?']
 
 // ყოველთვის ჩატვირთულია და მხოლოდ იმალება, რომ დახურვისას მიმოწერა და მოლოდინში მყოფი პასუხი არ დაიკარგოს
-export default function ISBotChat({ open, onMood, onClose }) {
+export default function ISBotChat({ open, onMood, onClose, nameOf, onCreate }) {
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const list = useRef(null), input = useRef(null)
+  const list = useRef(null), input = useRef(null), creating = useRef(new Set())
 
   useEffect(() => { if (open && !busy) input.current?.focus() }, [open, busy])
   useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }, [messages, busy, error, open])
@@ -23,13 +52,24 @@ export default function ISBotChat({ open, onMood, onClose }) {
     const next = [...messages, { role: 'user', content: body }]
     setMessages(next); setText(''); setError(null); setBusy(true); onMood('thinking')
     try {
-      const reply = await api.chat(next)
-      setMessages([...next, { role: 'assistant', content: reply }]); onMood('happy')
+      const { reply, drafts } = await api.chat(next.map(forBot(nameOf)))
+      setMessages((now) => [...now, { role: 'assistant', content: reply, drafts: drafts.map((d) => ({ ...d, state: 'new' })) }]); onMood('happy')
     } catch (e) {
       // უპასუხოდ დარჩენილი კითხვა ველში ბრუნდება, რომ ხელახლა აკრეფა არ დასჭირდეს
-      setMessages(messages); onMood('sad')
+      setMessages((now) => now.slice(0, -1)); onMood('sad')
       setText(body); setError(niceError(e))
     } finally { setBusy(false) }
+  }
+
+  const setDraft = (mi, di, state) => setMessages((now) => now.map((m, i) => (i !== mi ? m : { ...m, drafts: m.drafts.map((d, j) => (j === di ? { ...d, state } : d)) })))
+  const createDraft = async (mi, di) => {
+    const { state, ...task } = messages[mi].drafts[di]
+    const key = `${mi}-${di}`
+    if (state !== 'new' || creating.current.has(key)) return // სწრაფმა ორმაგმა დაჭერამ ორი დავალება არ უნდა შექმნას
+    creating.current.add(key); setDraft(mi, di, 'saving')
+    const ok = await onCreate(task)
+    creating.current.delete(key)
+    setDraft(mi, di, ok ? 'done' : 'new'); onMood(ok ? 'happy' : 'sad')
   }
 
   if (!open) return null
@@ -45,14 +85,17 @@ export default function ISBotChat({ open, onMood, onClose }) {
       <div ref={list} role="log" aria-live="polite" className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
         {!messages.length && (
           <div>
-            <p className="text-[14px] leading-snug">გამარჯობა! მკითხე შენს დავალებებზე, ვადებზე ან გუნდის საქმეებზე.</p>
+            <p className="text-[14px] leading-snug">გამარჯობა! მკითხე დავალებებზე ან მომწერე, რა ჩავინიშნო და ვის დავავალო.</p>
             <div className="mt-3 flex flex-col items-start gap-1.5">
               {STARTERS.map((s) => <button key={s} disabled={busy} onClick={() => send(s)} className="btn">{s}</button>)}
             </div>
           </div>
         )}
         {messages.map((m, i) => (
-          <div key={i} className={`w-fit max-w-[88%] select-text whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.role === 'user' ? 'ml-auto rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-soft'}`}>{m.content}</div>
+          <div key={i} className="space-y-2">
+            <div className={`w-fit max-w-[88%] select-text whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.role === 'user' ? 'ml-auto rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-soft'}`}>{m.content}</div>
+            {m.drafts?.map((d, j) => <DraftCard key={j} draft={d} nameOf={nameOf} onCreate={() => createDraft(i, j)} onDrop={() => setDraft(i, j, 'dropped')} />)}
+          </div>
         ))}
         {busy && <p className="text-[13px] text-mute">ISBot ფიქრობს…</p>}
         {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}

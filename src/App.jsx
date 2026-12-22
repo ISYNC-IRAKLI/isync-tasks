@@ -261,6 +261,7 @@ function Main({ meEmail, onSignOut }) {
       const row = await api.insertTask(t)
       setData((d) => { const tasks = d.tasks.map((x) => (x.id === tmp.id ? row : x)); tasksRef.current = tasks; return { ...d, tasks } })
       if (t.assignee !== meEmail) { toast(`დავალება გაეგზავნა: ${nameOf(t.assignee)}`); botSay('sent') } else botSay('created')
+      return true
     } catch (e) { setData((d) => ({ ...d, tasks: d.tasks.filter((x) => x.id !== tmp.id) })); toast(niceError(e), 'alert'); botSay('error') }
   }
   const remove = async (id) => {
@@ -343,7 +344,7 @@ function Main({ meEmail, onSignOut }) {
         </div>
       </div>
 
-      <ISBot name={nameOf(meEmail).split(' ')[0]} enabled={LS.get('buddy-on', true)} demo={botDemo()}
+      <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} enabled={LS.get('buddy-on', true)} demo={botDemo()}
         overdue={tasks.filter((t) => t.assignee === meEmail && isOverdue(t, now)).length} openCount={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status)).length} />
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}
