@@ -610,7 +610,9 @@ function QuickAdd({ ctx, view, onCreate, defaultAssignee }) {
   const [due, setDue] = useState(todayKey())
   const [time, setTime] = useState('')
   const [urgent, setUrgent] = useState(false)
-  const box = useRef(null)
+  const box = useRef(null), ta = useRef(null)
+  // ტექსტი გრძელია? ველი ქვემოთ იზრდება, რომ მთლიანად ჩანდეს
+  useEffect(() => { const el = ta.current; if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px' }, [title])
   const submit = (e) => {
     e.preventDefault()
     if (!title.trim()) return
@@ -628,12 +630,13 @@ function QuickAdd({ ctx, view, onCreate, defaultAssignee }) {
   return (
     <form ref={box} onSubmit={submit} onFocus={() => setFocus(true)}
       className={`mt-8 rounded-2xl border transition-colors duration-150 ${expanded ? 'border-ink' : 'border-line hover:border-[#BDBDBD]'}`}>
-      <div className="flex items-center gap-3 px-4">
-        <Plus size={18} className="shrink-0 text-mute" />
-        <input id="quick-add" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="ახალი დავალება"
+      <div className="flex items-start gap-3 px-4">
+        <Plus size={18} className="mt-[18px] shrink-0 text-mute" />
+        <textarea id="quick-add" ref={ta} rows={1} value={title} onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))} aria-label="ახალი დავალება"
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(e) } }}
           placeholder={forOther ? `დაავალე ${ctx.nameOf(assignee)}-ს…` : 'რა უნდა გაკეთდეს?'}
-          className="h-14 min-w-0 flex-1 bg-transparent text-[16px] placeholder:text-[#A3A3A3]" />
-        {expanded && <button type="submit" disabled={!title.trim()} className="btn-primary">{forOther ? 'დავალება' : 'დამატება'}</button>}
+          className="block min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-[15px] text-[16px] leading-6 placeholder:text-[#A3A3A3] focus:outline-none" />
+        {expanded && <button type="submit" disabled={!title.trim()} className="btn-primary mt-[9px] shrink-0">{forOther ? 'დავალება' : 'დამატება'}</button>}
       </div>
       {expanded && (
         <div className="flex animate-fadeUp flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[13px]">
@@ -674,7 +677,7 @@ function TaskRow({ t, i, ctx, view, selected, onSelect, onUpdate }) {
         <StatusIcon status={t.status} />
       </button>
       <div className="min-w-0 flex-1">
-        <div className={`truncate text-[15px] ${closed ? 'text-mute' : 'text-ink'} ${t.status === 'done' ? 'line-through decoration-[#C4C4C4]' : ''} ${t.status === 'urgent' ? 'font-medium' : ''}`}>{t.title}</div>
+        <div className={`break-words text-[15px] leading-snug ${closed ? 'text-mute' : 'text-ink'} ${t.status === 'done' ? 'line-through decoration-[#C4C4C4]' : ''} ${t.status === 'urgent' ? 'font-medium' : ''}`}>{t.title}</div>
         {(who || special) && (
           <div className="mt-0.5 truncate text-[12px] text-mute">
             {special && <span style={{ color: STATUSES[t.status].dot }}>{STATUSES[t.status].label}</span>}
