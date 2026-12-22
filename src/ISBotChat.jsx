@@ -1,6 +1,6 @@
 // ISBot-თან მიმოწერა. ისტორია მხოლოდ მეხსიერებაშია: აპის დახურვისას იშლება.
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Check, X } from 'lucide-react'
+import { ArrowUp, Check, Maximize2, Minimize2, X } from 'lucide-react'
 import { api, niceError } from './api.js'
 import { relDue, hm } from './lib.js'
 
@@ -52,12 +52,13 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [big, setBig] = useState(false) // მთელ ეკრანზე
   const list = useRef(null), input = useRef(null), creating = useRef(new Set())
 
   useEffect(() => { if (brief) setMessages((now) => [...now, { role: 'assistant', content: brief.text }]) }, [brief]) // დილის შეჯამება
   useEffect(() => { if (open && !busy) input.current?.focus() }, [open, busy])
-  useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }, [messages, busy, error, open])
-  useEffect(() => { const el = input.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px' } }, [text, open])
+  useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }, [messages, busy, error, open, big])
+  useEffect(() => { const el = input.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px' } }, [text, open, big])
 
   const send = async (raw) => {
     const body = raw.trim(); if (!body || busy) return
@@ -85,16 +86,20 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
   }
 
   if (!open) return null
+  const side = big ? 'px-[max(1rem,calc(50%-380px))]' : 'px-4' // დიდ ფანჯარაში ტექსტი შუაში, წასაკითხი სიგანით
   return (
     <section role="dialog" aria-label="ISBot-თან ჩათი"
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }}
-      className="fixed bottom-[104px] right-7 z-[81] flex h-[min(520px,calc(100vh-128px))] w-[360px] animate-fadeUp flex-col rounded-2xl border border-line bg-white shadow-pop">
-      <header className="flex items-center justify-between border-b border-line py-2 pl-4 pr-2">
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); big ? setBig(false) : onClose() } }}
+      className={`fixed z-[81] flex flex-col bg-white ${big ? 'inset-0' : 'bottom-[104px] right-7 h-[min(520px,calc(100vh-128px))] w-[360px] animate-fadeUp rounded-2xl border border-line shadow-pop'}`}>
+      <header onDoubleClick={(e) => { if (!e.target.closest('button')) setBig(!big) }} className="flex select-none items-center justify-between border-b border-line py-2 pl-4 pr-2">
         <span className="font-logo text-[15px]">ISBot</span>
-        <button onClick={onClose} aria-label="ჩათის დახურვა" className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={16} /></button>
+        <div className="flex">
+          <button onClick={() => { setBig(!big); input.current?.focus() }} aria-label={big ? 'ჩათის დაპატარავება' : 'ჩათი მთელ ეკრანზე'} title={big ? 'დაპატარავება' : 'მთელ ეკრანზე'} className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink">{big ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
+          <button onClick={onClose} aria-label="ჩათის დახურვა" title="დახურვა" className="grid h-9 w-9 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={16} /></button>
+        </div>
       </header>
 
-      <div ref={list} role="log" aria-live="polite" className="flex-1 space-y-2.5 overflow-y-auto px-4 py-4">
+      <div ref={list} role="log" aria-live="polite" className={`flex-1 space-y-2.5 overflow-y-auto py-4 ${side}`}>
         {!messages.length && (
           <div>
             <p className="text-[14px] leading-snug">გამარჯობა! მკითხე დავალებებზე ან მომწერე, რა ჩავინიშნო და ვის დავავალო.</p>
@@ -118,7 +123,7 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
         {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       </div>
 
-      <form onSubmit={(e) => { e.preventDefault(); send(text) }} className="flex items-end gap-2 border-t border-line p-3">
+      <form onSubmit={(e) => { e.preventDefault(); send(text) }} className={`flex items-end gap-2 border-t border-line py-3 ${big ? side : 'px-3'}`}>
         <textarea ref={input} rows={1} value={text} maxLength={MAX_LEN} onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(text) } }}
           placeholder="მისწერე ISBot-ს…" aria-label="შეტყობინება"
