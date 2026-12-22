@@ -2,9 +2,10 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom'
 import {
   Plus, X, Check, Clock, MessageSquare, Trash2, Settings, Search, Send, AlertTriangle, LogOut, KeyRound, Users,
-  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw, GripVertical,
+  Inbox, ArrowUpRight, LayoutList, ChevronDown, Bell, RefreshCw, UserPlus, Loader2, CalendarDays, FolderOpen, Tag, User, Eye, EyeOff, SlidersHorizontal, ArrowRight, ArrowDownLeft, ArrowLeft, Pencil, ChevronRight, RotateCcw, GripVertical, Lightbulb,
 } from 'lucide-react'
 import { api, isDemo, niceError } from './api.js'
+import Cases, { AskHow } from './Cases.jsx'
 import { MiroForm, TaskMiro, miroUrl } from './Miro.jsx'
 import Knowledge from './Knowledge.jsx'
 import ISBot, { botSay, ISBotGallery } from './ISBot.jsx'
@@ -154,7 +155,7 @@ const Field = ({ label, children }) => <label className="block"><span className=
 function Main({ meEmail, onSignOut }) {
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
-  const [view, setView] = useState(() => { const v = LS.get('view', 'mine'); return v === 'all' ? 'mine' : v })
+  const [view, setView] = useState(() => { const v = LS.get('view', 'mine'); return v === 'all' || (v === 'cases' && !api.cases) ? 'mine' : v })
   const [selectedId, setSelectedId] = useState(null)
   const [toasts, setToasts] = useState([])
   const [modal, setModal] = useState(null) // 'settings' | 'password'
@@ -245,6 +246,14 @@ function Main({ meEmail, onSignOut }) {
   }, [load])
 
   // ---------- mutations (optimistic) ----------
+  const [askHow, setAskHow] = useState(null) // დახურული რთული დავალება, რომელზეც ISBot კითხულობს
+  const hard = (t) => api.cases && t.assignee === meEmail && t.created_by !== meEmail
+    && (t.status === 'blocked' || t.status === 'postponed' || isOverdue(t, new Date())) && Date.now() - LS.get('asked-how', 0) > 7 * 864e5
+  const askAbout = async (t) => {
+    const said = await api.comments(t.id).catch(() => null)
+    if (!said || said.some((c) => c.author === meEmail)) return botSay('done', { allDone: false }) // უკვე ახსნილია
+    LS.set('asked-how', Date.now()); setAskHow(t)
+  }
   const patchLocal = (id, patch) => setData((d) => { const tasks = d.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)); tasksRef.current = tasks; return { ...d, tasks } })
   const update = async (id, patch) => {
     const before = tasksRef.current.find((t) => t.id === id)
@@ -252,10 +261,12 @@ function Main({ meEmail, onSignOut }) {
     const p = { ...patch }
     if (p.status) p.done_at = p.status === 'done' ? new Date().toISOString() : null
     patchLocal(id, p)
-    if (p.status === 'done' && before?.status !== 'done') botSay('done', { allDone: !tasksRef.current.some((t) => t.id !== id && t.assignee === meEmail && OPEN(t.status)) })
+    const ask = p.status === 'done' && before.status !== 'done' && hard(before)
+    if (ask) botSay('saving')
+    else if (p.status === 'done' && before?.status !== 'done') botSay('done', { allDone: !tasksRef.current.some((t) => t.id !== id && t.assignee === meEmail && OPEN(t.status)) })
     else if (p.status === 'progress' && before?.status !== 'progress') botSay('progress')
     else botSay('saving')
-    try { const row = await api.updateTask(id, patch); patchLocal(id, row); return true } catch (e) { patchLocal(id, before); toast(niceError(e), 'alert'); botSay('error') }
+    try { const row = await api.updateTask(id, patch); patchLocal(id, row); if (ask) askAbout(row); return true } catch (e) { patchLocal(id, before); toast(niceError(e), 'alert'); botSay('error') }
   }
   const create = async (t) => {
     const tmp = { id: 'tmp' + Date.now(), created_by: meEmail, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), comment_count: 0, details: '', note: '', ...t, _pending: true }
@@ -278,7 +289,7 @@ function Main({ meEmail, onSignOut }) {
     const onKey = (e) => {
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)
       if (e.key === 'Escape') { setSelectedId(null); setModal(null) }
-      if (!typing && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); if (view === 'team') setView('mine'); setTimeout(() => document.getElementById('quick-add')?.focus(), 30) }
+      if (!typing && (e.key === 'n' || e.key === 'N')) { e.preventDefault(); if (view === 'team' || view === 'cases') setView('mine'); setTimeout(() => document.getElementById('quick-add')?.focus(), 30) }
     }
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey)
   }, [view])
@@ -306,6 +317,7 @@ function Main({ meEmail, onSignOut }) {
     { id: 'mine', label: 'ჩემი', icon: Inbox, count: mine.filter((t) => OPEN(t.status)).length },
     { id: 'received', label: 'მიღებული', icon: ArrowDownLeft, count: received.filter((t) => OPEN(t.status)).length },
     { id: 'given', label: 'გაცემული', icon: ArrowUpRight, count: given.filter((t) => OPEN(t.status)).length },
+    ...(api.cases ? [{ id: 'cases', label: 'გამოცდილება', icon: Lightbulb }] : []),
     ...(isAdmin ? [{ id: 'team', label: 'გუნდი', icon: Users }] : []),
   ]
   const listFor = view === 'mine' ? mine : view === 'received' ? received : view === 'given' ? given : tasks
@@ -337,7 +349,7 @@ function Main({ meEmail, onSignOut }) {
         <UpdateBar />
         <div className="flex min-h-0 flex-1">
           <main className="min-w-0 flex-1 overflow-y-auto">
-            {view === 'team' && isAdmin ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} tasks={tasks} selectedId={selectedId} onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onDeselect={() => setSelectedId(null)} onCreate={create} onUpdate={update} /> : (
+            {view === 'team' && isAdmin ? <TeamView ctx={ctx} profiles={profiles} lists={data.lists} reload={load} toast={toast} tasks={tasks} selectedId={selectedId} onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onDeselect={() => setSelectedId(null)} onCreate={create} onUpdate={update} /> : view === 'cases' && api.cases ? <Cases ctx={ctx} toast={toast} /> : (
               <TaskList key={view} view={view} tasks={listFor} ctx={ctx} selectedId={selectedId}
                 onSelect={(id) => setSelectedId((s) => (s === id ? null : id))} onCreate={create} onUpdate={update} />
             )}
@@ -350,6 +362,7 @@ function Main({ meEmail, onSignOut }) {
 
       <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} onChange={update} enabled={LS.get('buddy-on', true)} demo={botDemo()} me={meEmail} open={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status))}
         overdue={tasks.filter((t) => t.assignee === meEmail && isOverdue(t, now)).length} openCount={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status)).length} />
+      {askHow && <AskHow task={askHow} onClose={() => setAskHow(null)} onSend={async (body) => { try { await api.addComment(askHow.id, meEmail, body); setAskHow(null); toast('მადლობა, ჩავიწერე') } catch (e) { toast(niceError(e), 'alert') } }} />}
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}
 

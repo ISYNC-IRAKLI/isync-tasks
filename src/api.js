@@ -160,8 +160,31 @@ function demoApi() {
     async addKnowledge(row) { db.knowledge.push({ id: 'k' + Date.now(), sources: [], expires: null, created_by: db.me, created_at: new Date().toISOString(), ...row }); save(); return wait() },
     async updateKnowledge(id, patch) { Object.assign(db.knowledge.find((x) => x.id === id), patch); save(); return wait() },
     async deleteKnowledge(id) { db.knowledge = db.knowledge.filter((x) => x.id !== id); save(); return wait() },
+    // „გამოცდილება“ ჯერ მხოლოდ დემოშია: ნამდვილ ბაზაში ცხრილი და ფონური ამოკრება არ არის
+    async cases() {
+      db.cases ||= [
+        { id: 's1', problem: 'პარაპეტთან წყალი ჩადიოდა ბოლო სართულზე', solution: 'ჰიდროიზოლაცია პარაპეტზე 30 სმ-ით ავწიეთ და ქუდი შიდა მხარეს დავახარეთ. (გამოგონილი მაგალითი)', why: 'წყალი ჰორიზონტალურ ნაკერში აღარ დგებოდა.', project: 'ზესტაფონის კომპლექსი', expert: 'mariam@demo.ge', task_id: 'x1', checked: true, created_at: iso(700) },
+        { id: 's2', problem: 'მომწოდებელმა მოსაპირკეთებელი მასალა დააგვიანა', solution: 'სპეციფიკაციაში წინასწარ ორი ალტერნატივა ჩავწერეთ და დამკვეთს ერთად დავამტკიცებინეთ. (გამოგონილი მაგალითი)', why: 'შეცვლას ახალი შეთანხმება აღარ დასჭირდა.', project: 'პროკურატურა', expert: 'sopo@demo.ge', task_id: 'x2', checked: true, created_at: iso(300) },
+      ]
+      return wait(db.cases.filter((c) => c.checked || me()?.role === 'admin' || c.expert === db.me))
+    },
+    async updateCase(id, patch) { Object.assign(db.cases.find((c) => c.id === id), patch); save(); return wait() },
+    async deleteCase(id) { db.cases = db.cases.filter((c) => c.id !== id); save(); return wait() },
+    async learn() {
+      await this.cases(); await new Promise((r) => setTimeout(r, 900))
+      const found = db.tasks.filter((t) => t.status === 'done' && t.assignee !== t.created_by && !db.cases.some((c) => c.task_id === t.id))
+        .flatMap((t) => { const said = db.comments.filter((c) => c.task_id === t.id && c.author === t.assignee); return said.length ? [{ t, said }] : [] })
+      for (const { t, said } of found) db.cases.push({ id: 's' + t.id, problem: t.title, solution: said.map((c) => c.body).join('\n'), why: '', project: t.project, expert: t.assignee, task_id: t.id, checked: false, created_at: new Date().toISOString() })
+      save(); return found.length
+    },
     async chat(messages) {
       const asked = messages[messages.length - 1].content
+      const stems = (s) => s.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 4).map((w) => w.slice(0, 5))
+      const known = /დაამატე|შექმენი|ჩანიშნე|დაავალე|დასრულებულად|გადაიტანე/.test(asked) ? null : (await this.cases()).find((c) => c.checked && stems(c.problem).filter((w) => stems(asked).includes(w)).length > 1)
+      if (known) {
+        await new Promise((r) => setTimeout(r, 900))
+        return { drafts: [], base: { checked: true, saved: known.created_at.slice(0, 10) }, reply: `ეს უკვე გვქონია${known.project ? ` (${known.project})` : ''}.\n\n${known.solution}${known.why ? `\n\nრატომ იმუშავა: ${known.why}` : ''}\n\nმეტი იცის: ${db.profiles.find((p) => p.email === known.expert)?.name}. (დემო პასუხი, AI-ს გარეშე)` }
+      }
       if (/დაამატე|შექმენი|ჩანიშნე|დაავალე/.test(asked)) {
         await new Promise((r) => setTimeout(r, 900))
         const who = db.profiles.find((p) => p.email !== db.me && asked.includes(p.name.split(' ')[0].slice(0, -1))) || me()
