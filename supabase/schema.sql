@@ -152,14 +152,16 @@ drop policy if exists tasks_read   on public.tasks;
 drop policy if exists tasks_insert on public.tasks;
 drop policy if exists tasks_update on public.tasks;
 drop policy if exists tasks_delete on public.tasks;
+-- პირადი დავალება (თვითონ დაიწერა საკუთარ თავზე) მხოლოდ მის პატრონს უჩანს, ადმინსაც კი არა.
+-- ადმინი ხედავს გუნდის დავალებებს: ვინც ვის დაავალა.
 create policy tasks_read on public.tasks for select to authenticated
-  using (public.is_active_member() and (public.is_admin() or assignee = public.me() or created_by = public.me()));
+  using (public.is_active_member() and (assignee = public.me() or created_by = public.me() or (public.is_admin() and assignee is distinct from created_by)));
 create policy tasks_insert on public.tasks for insert to authenticated
   with check (public.is_active_member());
 create policy tasks_update on public.tasks for update to authenticated
-  using (public.is_active_member() and (public.is_admin() or assignee = public.me() or created_by = public.me()));
+  using (public.is_active_member() and (assignee = public.me() or created_by = public.me() or (public.is_admin() and assignee is distinct from created_by)));
 create policy tasks_delete on public.tasks for delete to authenticated
-  using (public.is_admin() or created_by = public.me());
+  using (created_by = public.me() or (public.is_admin() and assignee is distinct from created_by));
 
 drop policy if exists comments_read   on public.comments;
 drop policy if exists comments_insert on public.comments;
