@@ -58,6 +58,12 @@ function supabaseApi() {
     async hasAccount(email) { return must(await sb.rpc('has_account', { target_email: email })) },
     async addListItem(kind, name, sort) { must(await sb.from('lists').insert({ kind, name, sort })) },
     async removeListItem(kind, name) { must(await sb.from('lists').delete().eq('kind', kind).eq('name', name)) },
+    async chat(messages) {
+      const { data, error } = await sb.functions.invoke('isbot-chat', { body: { messages } })
+      if (!error) return data.reply
+      const said = await error.context?.json?.().catch(() => null)
+      throw new Error(said?.error || 'ISBot ახლა ვერ პასუხობს. სცადე ცოტა ხანში.')
+    },
     subscribe(onChange) {
       const ch = sb.channel('isync-tasks')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, (p) => onChange('tasks', p))
@@ -144,6 +150,12 @@ function demoApi() {
     async hasAccount(email) { return wait(email !== 'sopo@demo.ge') },
     async addListItem(kind, name, sort) { db.lists.push({ kind, name, sort }); save(); return wait() },
     async removeListItem(kind, name) { db.lists = db.lists.filter((l) => !(l.kind === kind && l.name === name)); save(); return wait() },
+    async chat() {
+      const mine = db.tasks.filter((t) => t.assignee === db.me && ['todo', 'urgent', 'progress', 'postponed'].includes(t.status))
+      const line = (label, arr) => (arr.length ? `${label}:\n${arr.map((t) => '• ' + t.title).join('\n')}\n\n` : '')
+      await new Promise((r) => setTimeout(r, 900))
+      return (line('ვადაგასული', mine.filter((t) => t.due && t.due < k(0))) + line('დღეს', mine.filter((t) => t.due === k(0))) + '(დემო პასუხი, AI-ს გარეშე)')
+    },
     subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb) },
   }
 }

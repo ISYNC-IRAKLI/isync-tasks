@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ISBot3D from './ISBot3D.jsx'
+import ISBotChat from './ISBotChat.jsx'
 
 // ======================================================================
 // ISBot: ISync-ის პატარა რობოტი. ეკრანზე თვალებით გამოხატავს ემოციებს,
@@ -22,15 +23,13 @@ const LINES = {
   progress: ['წავედით! შენ შეძლებ.', 'მუშაობის რეჟიმი ჩართულია!'],
   received: ['ახალი დავალება მოგივიდა! აბა ვნახოთ!', 'ვაჰ, ახალი საქმე! შეხედე სიას.'],
   overdue: (n) => [`${n} ვადაგასული დავალება გელოდება! მოდი, მოვაგვაროთ.`, `ჰეი! ${n} დავალებას ვადა გაუვიდა. ჯერ ის გავაკეთოთ?`],
-  poke: ['ვერ დამიჭერ!', 'ჰი-ჰი, მეღიტინება!', 'ვაი, გავრბივარ!', 'აქეთ ვარ, აქეთ!'],
   tired: ['უფ, დავიღალე... ცოტას ჩამოვჯდები.', 'ერთი წუთით ჩამოვჯდები, მერე ისევ საქმეს!', 'ფეხები მტკივა... შესვენება!'],
-  annoyed: ['ნუ მიჩხვლეტ, ვმუშაობ!', 'კარგი რა! ბევრი საქმე გვაქვს.', 'ჰმმ! ჯობია დავალებას მიხედო.'],
   error: ['უი, რაღაც ვერ გამოვიდა. კიდევ ვცადოთ?', 'ეჰ... კავშირი შეწყდა თითქოს.'],
   removed: ['წაიშალა. ნახვამდის, დავალებავ!', 'ერთი ნაკლები, სუფთა სიაა!'],
   wake: ['ოჰ! დაბრუნდი? მოდი, გავაგრძელოთ.', 'ჰა? არ მეძინა, უბრალოდ ვფიქრობდი!'],
   ask: ['როგორ მიდის, აბა, საქმე?', 'რას შვრები? რამე საინტერესო?', 'დახმარება ხომ არ გჭირდება?', 'თუ რამე გაგიჭირდა, ჰკითხე შენს მეგობრებს. გუნდი გვერდითაა.', 'პატარა შესვენება, წყალი და ისევ საქმეს!', 'დღეს რა არის მთავარი? ჯერ ის გააკეთე.'],
 }
-const REPLIES = { good: ['ყოჩაღ! ასე გააგრძელე.', 'სუპერ! მე აქ ვარ, თუ დაგჭირდი.'], help: ['დაწერე კომენტარი დავალებაში, ან ჰკითხე კოლეგას. ერთად უფრო მარტივია!', 'გახსენი დავალება და დაწერე კომენტარი: დამვალებელი მაშინვე ნახავს.'] }
+const REPLIES = { good: ['ყოჩაღ! ასე გააგრძელე.', 'სუპერ! მე აქ ვარ, თუ დაგჭირდი.'] }
 
 // ---------- სახე: თვალები ეკრანზე ----------
 const GLOW = '#EAFBFF'
@@ -181,7 +180,9 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   const [act, setAct] = useState(demo?.act || '') // walk | run | jump | shake
   const [sit, setSit] = useState(!!demo?.sit)
   const [no3d, setNo3d] = useState(false)
-  const busy = useRef(false), timers = useRef([]), pokes = useRef(0), lastActive = useRef(Date.now())
+  const [chat, setChat] = useState(false)
+  const chatOpen = useRef(false); chatOpen.current = chat
+  const busy = useRef(false), timers = useRef([]), lastActive = useRef(Date.now())
   const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
 
   const later = (fn, ms) => { const t = setTimeout(fn, ms); timers.current.push(t); return t }
@@ -214,11 +215,13 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   }, [])
 
   const say = useCallback((m, text, { hold = 9000, asking = false } = {}) => {
+    if (chatOpen.current) return
     setMood(m); setMsg(text); setAsk(asking)
     later(() => { setMsg((v) => (v === text ? null : v)); setMood((v) => (v === m && m !== 'sleep' ? 'neutral' : v)) }, hold)
   }, [])
 
   const celebrate = useCallback((text) => {
+    if (chatOpen.current) return
     clearAll(); setSit(false); busy.current = true; say('happy', text, { hold: 7000 })
     if (reduceMotion()) { busy.current = false; return }
     const [a, b] = bounds(), cx = pos.current
@@ -228,6 +231,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
   }, [say, walkTo])
 
   const angry = useCallback((text) => {
+    if (chatOpen.current) return
     clearAll(); setSit(false); setAct('shake'); say('angry', text, { hold: 9000 }); later(() => setAct(''), 900)
   }, [say])
 
@@ -291,22 +295,15 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
     return () => { clearInterval(iv); clearTimeout(qt); clearTimeout(first); window.removeEventListener('mousemove', markActive); window.removeEventListener('keydown', markActive); window.removeEventListener('resize', onResize) }
   }, [enabled, demo, name, openCount, say, walkTo])
 
-  const onPoke = () => {
-    if (demo) return
-    pokes.current += 1; later(() => { pokes.current = Math.max(0, pokes.current - 1) }, 4000)
-    if (pokes.current >= 4) { pokes.current = 0; angry(pick(LINES.annoyed)); return }
-    // გარბის მეორე მხარეს
-    clearAll(); busy.current = true
-    const [a, b] = bounds(), cx = pos.current
-    const target = cx - a > b - cx ? a + Math.random() * Math.min(160, (b - a) / 3) : b - Math.random() * Math.min(160, (b - a) / 3)
-    setSit(false); setAct('jump'); say(pick(['excited', 'happy']), pick(LINES.poke), { hold: 4000 })
-    later(() => { const t = walkTo(target, 420); later(() => { busy.current = false }, t + 100) }, 350)
-  }
+  // დაჭერაზე ჩათი იხსნება; სანამ ღიაა, ბოტი თავის კუთხეში დგას და თავისით არ ლაპარაკობს
+  const openChat = () => { clearAll(); busy.current = true; setMsg(null); setAsk(false); setSit(false); setMood('happy'); walkTo(home(), 420); setChat(true) }
+  const closeChat = () => { clearAll(); busy.current = false; setAct(''); setMood('neutral'); setChat(false) }
   const answer = (k) => { setAsk(false); say('happy', pick(REPLIES[k]), { hold: 7000 }) }
 
   if (!enabled) return null
   const onRight = x > window.innerWidth / 2
-  return (
+  return (<>
+    {!demo && <ISBotChat open={chat} onMood={(m) => chatOpen.current && setMood(m)} onClose={closeChat} />}
     <div ref={wrap} className="pointer-events-none fixed bottom-3 left-0 z-[80]" style={{ width: BOT_W, transform: `translate3d(${pos.current}px,0,0)`, willChange: 'transform' }}>
       {msg && (
         <div className={`pointer-events-auto absolute bottom-full mb-2 w-[270px] animate-fadeUp rounded-2xl border border-line bg-white px-4 py-3 shadow-pop ${onRight ? 'right-0 rounded-br-md' : 'left-0 rounded-bl-md'}`} role="status">
@@ -316,19 +313,19 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo }
           {ask && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <button onClick={() => answer('good')} className="btn h-8 px-3 text-[12px]">კარგად!</button>
-              <button onClick={() => answer('help')} className="btn h-8 px-3 text-[12px]">დახმარება მინდა</button>
+              <button onClick={openChat} className="btn h-8 px-3 text-[12px]">დახმარება მინდა</button>
             </div>
           )}
         </div>
       )}
-      <button onClick={onPoke} aria-label="ISBot" title="ISBot" className="pointer-events-auto block cursor-pointer focus:outline-none">
+      <button onClick={() => { if (!demo) chat ? closeChat() : openChat() }} aria-expanded={chat} aria-label="ISBot-თან ჩათი" title="მისწერე ISBot-ს" className="pointer-events-auto block cursor-pointer focus:outline-none">
         <div className={act === 'jump' ? 'isbot-jump' : act === 'shake' ? 'isbot-shake' : ''}>
           {no3d ? <ISBotFigure mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} />
             : <ISBot3D mood={mood} sitting={sit} moving={act === 'walk' || act === 'run'} running={act === 'run'} facing={face} onFail={() => setNo3d(true)} />}
         </div>
       </button>
     </div>
-  )
+  </>)
 }
 
 // მხოლოდ დემო რეჟიმში (?demo&botgallery): ყველა ემოცია ერთად, სქრინშოტებისთვის
