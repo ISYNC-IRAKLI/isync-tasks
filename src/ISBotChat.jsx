@@ -36,13 +36,14 @@ function DraftCard({ draft, nameOf, onCreate, onDrop }) {
 const STARTERS = ['დღეს რა მაქვს გასაკეთებელი?', 'რა მაქვს ვადაგასული?']
 
 // ყოველთვის ჩატვირთულია და მხოლოდ იმალება, რომ დახურვისას მიმოწერა და მოლოდინში მყოფი პასუხი არ დაიკარგოს
-export default function ISBotChat({ open, onMood, onClose, nameOf, onCreate }) {
+export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCreate }) {
   const [messages, setMessages] = useState([])
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const list = useRef(null), input = useRef(null), creating = useRef(new Set())
 
+  useEffect(() => { if (brief) setMessages((now) => [...now, { role: 'assistant', content: brief.text }]) }, [brief]) // დილის შეჯამება
   useEffect(() => { if (open && !busy) input.current?.focus() }, [open, busy])
   useEffect(() => { const el = list.current; if (el) el.scrollTop = el.scrollHeight }, [messages, busy, error, open])
   useEffect(() => { const el = input.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px' } }, [text, open])

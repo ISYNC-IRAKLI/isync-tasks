@@ -59,4 +59,13 @@ export function sortTasks(list) {
     return (a.created_at || '') < (b.created_at || '') ? -1 : 1
   })
 }
+// ISBot-ის დილის შეჯამება: ჩემი ღია დავალებებიდან, AI-ს გარეშე
+export function dayBrief(open, now = new Date()) {
+  const today = toKey(now), late = sortTasks(open.filter((t) => isOverdue(t, now))), todays = sortTasks(open.filter((t) => t.due === today && !isOverdue(t, now)))
+  const urgent = sortTasks(open.filter((t) => t.status === 'urgent' && !late.includes(t) && !todays.includes(t)))
+  const list = (label, arr, when) => (arr.length ? [`${label} (${arr.length}):`, ...arr.slice(0, 6).map((t) => `• ${t.title}${when(t) ? ` · ${when(t)}` : ''}`), ...(arr.length > 6 ? [`და კიდევ ${arr.length - 6}.`] : [])].join('\n') : '')
+  const parts = [list('ვადაგასული', late, (t) => relDue(t.due)), list('დღეს', todays, (t) => hm(t.due_time)), list('სასწრაფო', urgent, (t) => relDue(t.due))].filter(Boolean)
+  const count = [late.length && `${late.length} ვადაგასული`, todays.length && `${todays.length} დღევანდელი`, urgent.length && `${urgent.length} სასწრაფო`].filter(Boolean).join(', ')
+  return { count, text: parts.length ? parts.join('\n\n') : 'დღეს ვადიანი დავალება არ გაქვს.' }
+}
 export const initials = (name = '') => name.replace(/\([^)]*\)/g, '').split(/\s+/).filter((w) => /\p{L}/u.test(w)).slice(0, 2).map((w) => w.match(/\p{L}/u)[0]).join('')

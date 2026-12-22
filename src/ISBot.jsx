@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import ISBot3D from './ISBot3D.jsx'
 import ISBotChat from './ISBotChat.jsx'
+import { dayBrief, todayKey } from './lib.js'
 
 // ======================================================================
 // ISBot: ISync-ის პატარა რობოტი. ეკრანზე თვალებით გამოხატავს ემოციებს,
@@ -171,7 +172,7 @@ export function ISBotFigure({ mood = 'neutral', moving, sitting, size = BOT_W })
 }
 
 // ---------- ქცევა ----------
-export default function ISBot({ name, overdue, openCount, enabled = true, demo, nameOf, onCreate }) {
+export default function ISBot({ name, me, open = [], overdue, openCount, enabled = true, demo, nameOf, onCreate }) {
   const [mood, setMood] = useState(demo?.mood || 'neutral')
   const [msg, setMsg] = useState(demo?.msg ?? null)
   const [ask, setAsk] = useState(!!demo?.ask)
@@ -181,6 +182,9 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo, 
   const [sit, setSit] = useState(!!demo?.sit)
   const [no3d, setNo3d] = useState(false)
   const [chat, setChat] = useState(false)
+  const [offer, setOffer] = useState(false) // ბუშტში დილის შეჯამების ღილაკი
+  const [brief, setBrief] = useState(null)
+  const openTasks = useRef(open); openTasks.current = open
   const chatOpen = useRef(false); chatOpen.current = chat
   const busy = useRef(false), timers = useRef([]), lastActive = useRef(Date.now())
   const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
@@ -216,7 +220,7 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo, 
 
   const say = useCallback((m, text, { hold = 9000, asking = false } = {}) => {
     if (chatOpen.current) return
-    setMood(m); setMsg(text); setAsk(asking)
+    setMood(m); setMsg(text); setAsk(asking); setOffer(false)
     later(() => { setMsg((v) => (v === text ? null : v)); setMood((v) => (v === m && m !== 'sleep' ? 'neutral' : v)) }, hold)
   }, [])
 
@@ -253,11 +257,29 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo, 
     window.addEventListener('isbot', on); return () => window.removeEventListener('isbot', on)
   }, [enabled, demo, celebrate, say])
 
+  // დილის შეჯამება: დღეში ერთხელ, 7:00-დან 14:00-მდე, პირველივე გამოჩენაზე (აპი დღეებით ღიაც რომ იყოს)
+  const briefKey = `isbot-brief-${me}`
+  const briefDue = () => { const h = new Date().getHours(); if (h < 7 || h >= 14) return false; try { return localStorage.getItem(briefKey) !== todayKey() } catch { return false } }
+  useEffect(() => {
+    if (!enabled || demo) return
+    const tell = () => {
+      if (!briefDue() || chatOpen.current || busy.current || document.visibilityState !== 'visible') return
+      const { count } = dayBrief(openTasks.current)
+      try { localStorage.setItem(briefKey, todayKey()) } catch {}
+      if (st.current.mood === 'sleep') lastActive.current = Date.now()
+      say('happy', count ? `დილა მშვიდობის, ${name}! ${count}. ჩამოგითვალო?` : `დილა მშვიდობის, ${name}! დღეს ვადიანი დავალება არ გაქვს.`, { hold: 60000 })
+      setOffer(!!count)
+    }
+    const t = setTimeout(tell, 4000), iv = setInterval(tell, 60000)
+    return () => { clearTimeout(t); clearInterval(iv) }
+  }, [enabled, demo, name, briefKey, say])
+
   // ვადაგასული: ბრაზდება (გამოჩენისას და როცა რიცხვი იზრდება)
   const prevOver = useRef(null)
   useEffect(() => {
     if (!enabled || demo) return
     const p = prevOver.current; prevOver.current = overdue
+    if (p === null && briefDue()) return // ვადაგასულს დილის შეჯამებაც ახსენებს
     if (overdue > 0 && (p === null || overdue > p)) { const t = setTimeout(() => angry(pick(LINES.overdue(overdue))), p === null ? 8000 : 500); return () => clearTimeout(t) }
   }, [overdue, enabled, demo, angry])
 
@@ -296,20 +318,22 @@ export default function ISBot({ name, overdue, openCount, enabled = true, demo, 
   }, [enabled, demo, name, openCount, say, walkTo])
 
   // დაჭერაზე ჩათი იხსნება; სანამ ღიაა, ბოტი თავის კუთხეში დგას და თავისით არ ლაპარაკობს
-  const openChat = () => { clearAll(); busy.current = true; setMsg(null); setAsk(false); setSit(false); setMood('happy'); walkTo(home(), 420); setChat(true) }
+  const openChat = () => { clearAll(); busy.current = true; setMsg(null); setAsk(false); setOffer(false); setSit(false); setMood('happy'); walkTo(home(), 420); setChat(true) }
   const closeChat = () => { clearAll(); busy.current = false; setAct(''); setMood('neutral'); setChat(false) }
+  const showBrief = () => { setBrief(dayBrief(openTasks.current)); openChat() }
   const answer = (k) => { setAsk(false); say('happy', pick(REPLIES[k]), { hold: 7000 }) }
 
   if (!enabled) return null
   const onRight = x > window.innerWidth / 2
   return (<>
-    {!demo && <ISBotChat open={chat} nameOf={nameOf} onCreate={onCreate} onMood={(m) => chatOpen.current && setMood(m)} onClose={closeChat} />}
+    {!demo && <ISBotChat open={chat} brief={brief} nameOf={nameOf} onCreate={onCreate} onMood={(m) => chatOpen.current && setMood(m)} onClose={closeChat} />}
     <div ref={wrap} className="pointer-events-none fixed bottom-3 left-0 z-[80]" style={{ width: BOT_W, transform: `translate3d(${pos.current}px,0,0)`, willChange: 'transform' }}>
       {msg && (
         <div className={`pointer-events-auto absolute bottom-full mb-2 w-[270px] animate-fadeUp rounded-2xl border border-line bg-white px-4 py-3 shadow-pop ${onRight ? 'right-0 rounded-br-md' : 'left-0 rounded-bl-md'}`} role="status">
           <button onClick={() => { setMsg(null); setAsk(false) }} aria-label="დახურვა" className="absolute right-1.5 top-1.5 grid h-7 w-7 place-items-center rounded-full text-mute hover:bg-soft hover:text-ink"><X size={14} /></button>
           <div className="font-logo text-[13px] text-ink">ISBot</div>
           <p className="mt-1 pr-4 text-[14px] leading-snug text-ink">{msg}</p>
+          {offer && <button onClick={showBrief} className="btn mt-2.5 h-8 px-3 text-[12px]">მაჩვენე</button>}
           {ask && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               <button onClick={() => answer('good')} className="btn h-8 px-3 text-[12px]">კარგად!</button>

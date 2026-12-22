@@ -344,7 +344,7 @@ function Main({ meEmail, onSignOut }) {
         </div>
       </div>
 
-      <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} enabled={LS.get('buddy-on', true)} demo={botDemo()}
+      <ISBot name={nameOf(meEmail).split(' ')[0]} nameOf={nameOf} onCreate={create} enabled={LS.get('buddy-on', true)} demo={botDemo()} me={meEmail} open={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status))}
         overdue={tasks.filter((t) => t.assignee === meEmail && isOverdue(t, now)).length} openCount={tasks.filter((t) => t.assignee === meEmail && OPEN(t.status)).length} />
       {modal === 'password' && <PasswordModal onClose={() => setModal(null)} toast={toast} />}
       {modal === 'settings' && <SettingsModal onClose={() => setModal(null)} toast={toast} />}
