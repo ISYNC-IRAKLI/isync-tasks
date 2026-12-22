@@ -24,6 +24,7 @@ const LINES = {
   progress: ['წავედით! შენ შეძლებ.', 'მუშაობის რეჟიმი ჩართულია!'],
   received: ['ახალი დავალება მოგივიდა! აბა ვნახოთ!', 'ვაჰ, ახალი საქმე! შეხედე სიას.'],
   overdue: (n) => [`${n} ვადაგასული დავალება გელოდება! მოდი, მოვაგვაროთ.`, `ჰეი! ${n} დავალებას ვადა გაუვიდა. ჯერ ის გავაკეთოთ?`],
+  run: ['ვერ დამიჭერ!', 'ჰი-ჰი, გავრბივარ!', 'აქეთ ვარ, აქეთ!', 'ცოტას გავირბენ!'],
   tired: ['უფ, დავიღალე... ცოტას ჩამოვჯდები.', 'ერთი წუთით ჩამოვჯდები, მერე ისევ საქმეს!', 'ფეხები მტკივა... შესვენება!'],
   error: ['უი, რაღაც ვერ გამოვიდა. კიდევ ვცადოთ?', 'ეჰ... კავშირი შეწყდა თითქოს.'],
   removed: ['წაიშალა. ნახვამდის, დავალებავ!', 'ერთი ნაკლები, სუფთა სიაა!'],
@@ -185,6 +186,7 @@ export default function ISBot({ name, me, open = [], overdue, openCount, enabled
   const [offer, setOffer] = useState(false) // ბუშტში დილის შეჯამების ღილაკი
   const [brief, setBrief] = useState(null)
   const openTasks = useRef(open); openTasks.current = open
+  const bubble = useRef(null); bubble.current = msg
   const chatOpen = useRef(false); chatOpen.current = chat
   const busy = useRef(false), timers = useRef([]), lastActive = useRef(Date.now())
   const st = useRef({ x, mood, sit }); st.current = { x, mood, sit }
@@ -232,6 +234,20 @@ export default function ISBot({ name, me, open = [], overdue, openCount, enabled
     const far = cx - a > b - cx ? Math.max(a, cx - 260) : Math.min(b, cx + 260)
     setAct('jump')
     later(() => { const t1 = walkTo(far, 320); later(() => { setAct('jump'); later(() => { const t2 = walkTo(home(), 320); later(() => { setAct('jump'); later(() => { setAct(''); busy.current = false }, 900) }, t2) }, 900) }, t1) }, 900)
+  }, [say, walkTo])
+
+  // ცელქობა: ახტება, მეორე მხარეს გაირბენს და ხან უკანაც ბრუნდება
+  const prank = useCallback((talk) => {
+    if (chatOpen.current || busy.current || reduceMotion()) return
+    clearAll(); busy.current = true; setSit(false); setAct('jump'); setMsg(null); setAsk(false); setOffer(false)
+    if (talk) say('excited', pick(LINES.run), { hold: 4000 })
+    else { setMood('excited'); later(() => setMood((v) => (v === 'excited' ? 'neutral' : v)), 5000) }
+    const [a, b] = bounds(), cx = pos.current, near = Math.random() * Math.min(160, (b - a) / 3)
+    const stop = () => { setAct('jump'); later(() => { setAct(''); busy.current = false }, 900) }
+    later(() => {
+      const t = walkTo(cx - a > b - cx ? a + near : b - near, 420)
+      later(() => (Math.random() < 0.5 ? stop() : later(stop, walkTo(home(), 420) + 100)), t + 100)
+    }, 450)
   }, [say, walkTo])
 
   const angry = useCallback((text) => {
@@ -300,6 +316,7 @@ export default function ISBot({ name, me, open = [], overdue, openCount, enabled
       if (r < 0.12) { setSit(true); say('tired', pick(LINES.tired), { hold: 6000 }); later(() => setMood((v) => (v === 'tired' ? 'neutral' : v)), 6000); later(() => { setSit(false); setAct('jump'); later(() => setAct(''), 900) }, 25000 + Math.random() * 20000) }
       else if (r < 0.32) { const [a, b] = bounds(); walkTo(a + Math.random() * (b - a), 70) }
       else if (r < 0.4) walkTo(home(), 70)
+      else if (r < 0.55 && !bubble.current) prank(Math.random() < 0.35)
     }, 15000)
     let qt
     const nextQ = () => { qt = setTimeout(() => { if (!busy.current && document.visibilityState === 'visible' && st.current.mood !== 'sleep') say('thinking', pick(LINES.ask), { hold: 25000, asking: true }); nextQ() }, (20 + Math.random() * 25) * 60000) }
@@ -315,11 +332,11 @@ export default function ISBot({ name, me, open = [], overdue, openCount, enabled
     const onResize = () => { const [a, b] = bounds(); const v = Math.min(b, Math.max(a, pos.current)); place(v); setX(v) }
     window.addEventListener('resize', onResize)
     return () => { clearInterval(iv); clearTimeout(qt); clearTimeout(first); window.removeEventListener('mousemove', markActive); window.removeEventListener('keydown', markActive); window.removeEventListener('resize', onResize) }
-  }, [enabled, demo, name, openCount, say, walkTo])
+  }, [enabled, demo, name, openCount, say, walkTo, prank])
 
   // დაჭერაზე ჩათი იხსნება; სანამ ღიაა, ბოტი თავის კუთხეში დგას და თავისით არ ლაპარაკობს
   const openChat = () => { clearAll(); busy.current = true; setMsg(null); setAsk(false); setOffer(false); setSit(false); setMood('happy'); walkTo(home(), 420); setChat(true) }
-  const closeChat = () => { clearAll(); busy.current = false; setAct(''); setMood('neutral'); setChat(false) }
+  const closeChat = () => { clearAll(); busy.current = false; setAct(''); setMood('neutral'); setChat(false); chatOpen.current = false; later(() => prank(true), 500) }
   const showBrief = () => { setBrief(dayBrief(openTasks.current)); openChat() }
   const answer = (k) => { setAsk(false); say('happy', pick(REPLIES[k]), { hold: 7000 }) }
 
