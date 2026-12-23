@@ -112,7 +112,7 @@ export default function ISBotChat({ open, brief, onMood, onClose, nameOf, onCrea
         {messages.map((m, i) => (
           <div key={i} className="space-y-2">
             <div className={`w-fit max-w-[88%] select-text whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-[14px] leading-snug ${m.role === 'user' ? 'ml-auto rounded-br-md bg-ink text-white' : 'rounded-bl-md bg-soft'}`}>{m.content}</div>
-            {m.base && <p className="px-1 text-[12px] text-mute">ცოდნის ბაზიდან, {fmtDay(m.base.saved)} · {m.base.checked ? 'დადასტურებული' : <span className="text-[#a35a00]">ჯერ შეუმოწმებელი</span>}</p>}
+            {m.base && <p className="px-1 text-[12px] text-mute">{m.base.ours ? 'ჩვენი გამოცდილებიდან' : 'ცოდნის ბაზიდან'}, {fmtDay(m.base.saved)} · {m.base.checked ? 'დადასტურებული' : <span className="text-[#a35a00]">ჯერ შეუმოწმებელი</span>}</p>}
             {m.sources?.length > 0 && (
               <div className="flex max-w-[88%] flex-col gap-0.5 px-1 text-[12px] text-mute">
                 {m.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" title={s.title} className="truncate underline hover:text-ink">{sourceLabel(s)}</a>)}

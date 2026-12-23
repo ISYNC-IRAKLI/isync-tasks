@@ -63,6 +63,9 @@ function supabaseApi() {
     async addKnowledge(row) { must(await sb.from('bot_knowledge').insert(row)) },
     async updateKnowledge(id, patch) { must(await sb.from('bot_knowledge').update(patch).eq('id', id).select('id').single()) },
     async deleteKnowledge(id) { must(await sb.from('bot_knowledge').delete().eq('id', id)) },
+    async cases() { return must(await sb.from('experience').select('*')) },
+    async updateCase(id, patch) { must(await sb.from('experience').update(patch).eq('id', id).select('id').single()) },
+    async deleteCase(id) { must(await sb.from('experience').delete().eq('id', id)) },
     async chat(messages) {
       const { data, error } = await sb.functions.invoke('isbot-chat', { body: { messages } })
       if (!error) return { reply: data.reply, drafts: data.drafts || [], sources: data.sources || [], base: data.base || null }
@@ -160,7 +163,7 @@ function demoApi() {
     async addKnowledge(row) { db.knowledge.push({ id: 'k' + Date.now(), sources: [], expires: null, created_by: db.me, created_at: new Date().toISOString(), ...row }); save(); return wait() },
     async updateKnowledge(id, patch) { Object.assign(db.knowledge.find((x) => x.id === id), patch); save(); return wait() },
     async deleteKnowledge(id) { db.knowledge = db.knowledge.filter((x) => x.id !== id); save(); return wait() },
-    // „გამოცდილება“ ჯერ მხოლოდ დემოშია: ნამდვილ ბაზაში ცხრილი და ფონური ამოკრება არ არის
+    // დავალებებიდან ამოკრება (learn) ჯერ მხოლოდ დემოშია
     async cases() {
       db.cases ||= [
         { id: 's1', problem: 'პარაპეტთან წყალი ჩადიოდა ბოლო სართულზე', solution: 'ჰიდროიზოლაცია პარაპეტზე 30 სმ-ით ავწიეთ და ქუდი შიდა მხარეს დავახარეთ. (გამოგონილი მაგალითი)', why: 'წყალი ჰორიზონტალურ ნაკერში აღარ დგებოდა.', project: 'ზესტაფონის კომპლექსი', expert: 'mariam@demo.ge', task_id: 'x1', checked: true, created_at: iso(700) },
@@ -180,10 +183,17 @@ function demoApi() {
     async chat(messages) {
       const asked = messages[messages.length - 1].content
       const stems = (s) => s.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 4).map((w) => w.slice(0, 5))
+      if (/დაიმახსოვრე|ჩაიწერე გამოცდილება/.test(asked)) {
+        await this.cases(); await new Promise((r) => setTimeout(r, 900))
+        const [problem, ...rest] = asked.replace(/^.*?(დაიმახსოვრე|ჩაიწერე გამოცდილება)[\s,:]*/s, '').split(/[.?!]\s+/)
+        const row = { problem, law: '', solution: rest.join('. ') || problem, why: '', caution: '', project: '' }
+        db.cases.push({ id: 's' + Date.now(), ...row, expert: db.me, checked: false, created_at: new Date().toISOString() }); save()
+        return { drafts: [], reply: `მადლობა, ბარათად ჩავიწერე.\n\nპრობლემა: ${row.problem}\nჩვენ ასე ვიყენებთ: ${row.solution}\n\nადმინის დადასტურების შემდეგ მთელი გუნდი დაინახავს. (დემო პასუხი, AI-ს გარეშე)` }
+      }
       const known = /დაამატე|შექმენი|ჩანიშნე|დაავალე|დასრულებულად|გადაიტანე/.test(asked) ? null : (await this.cases()).find((c) => c.checked && stems(c.problem).filter((w) => stems(asked).includes(w)).length > 1)
       if (known) {
         await new Promise((r) => setTimeout(r, 900))
-        return { drafts: [], base: { checked: true, saved: known.created_at.slice(0, 10) }, reply: `ეს უკვე გვქონია${known.project ? ` (${known.project})` : ''}.\n\n${known.solution}${known.why ? `\n\nრატომ იმუშავა: ${known.why}` : ''}\n\nმეტი იცის: ${db.profiles.find((p) => p.email === known.expert)?.name}. (დემო პასუხი, AI-ს გარეშე)` }
+        return { drafts: [], base: { checked: true, ours: true, saved: known.created_at.slice(0, 10) }, reply: `ეს უკვე გვქონია${known.project ? ` (${known.project})` : ''}.\n\n${known.solution}${known.why ? `\n\nრატომ იმუშავა: ${known.why}` : ''}\n\nმეტი იცის: ${db.profiles.find((p) => p.email === known.expert)?.name}. (დემო პასუხი, AI-ს გარეშე)` }
       }
       if (/დაამატე|შექმენი|ჩანიშნე|დაავალე/.test(asked)) {
         await new Promise((r) => setTimeout(r, 900))

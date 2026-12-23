@@ -247,7 +247,7 @@ function Main({ meEmail, onSignOut }) {
 
   // ---------- mutations (optimistic) ----------
   const [askHow, setAskHow] = useState(null) // დახურული რთული დავალება, რომელზეც ISBot კითხულობს
-  const hard = (t) => api.cases && t.assignee === meEmail && t.created_by !== meEmail
+  const hard = (t) => api.learn && t.assignee === meEmail && t.created_by !== meEmail
     && (t.status === 'blocked' || t.status === 'postponed' || isOverdue(t, new Date())) && Date.now() - LS.get('asked-how', 0) > 7 * 864e5
   const askAbout = async (t) => {
     const said = await api.comments(t.id).catch(() => null)
